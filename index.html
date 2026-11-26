@@ -1,0 +1,2536 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>威科夫吸籌進場評分掃描儀表板｜Top 300 即時量化終端</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            terminal: {
+              bg: '#090d14',
+              panel: '#101622',
+              card: '#151d2e',
+              border: '#222d42',
+              hover: '#1b263b',
+            }
+          },
+          fontFamily: {
+            sans: ['"Noto Sans TC"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background-color: #090d14;
+      color: #e2e8f0;
+      font-variant-numeric: tabular-nums;
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0c111b; }
+    ::-webkit-scrollbar-thumb { background: #26344d; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b4f73; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .drawer-enter { animation: slideIn 0.22s ease-out forwards; }
+    @keyframes slideIn {
+      from { transform: translateX(100%); opacity: 0.6; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    .pulse-dot {
+      animation: pulseRing 1.6s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.85); opacity: 0.9; }
+      50% { transform: scale(1.25); opacity: 0.35; }
+      100% { transform: scale(0.85); opacity: 0.9; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- 頂部主導覽與控制列 -->
+  <header class="sticky top-0 z-30 bg-terminal-panel/95 backdrop-blur border-b border-terminal-border">
+    <div class="max-w-[1680px] mx-auto px-4 py-3 space-y-3">
+      <!-- 第一列：標題 + BTC 大盤儀表 + 掃描控制 -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- 品牌區 -->
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-500/20 to-amber-500/20 border border-emerald-500/40 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8M14 7h7v7" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">威科夫吸籌進場評分掃描儀</h1>
+              <span class="px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">LIVE API</span>
+            </div>
+            <p class="text-xs text-slate-400">Binance USDT 永續合約（現貨容錯）｜五大維度量化模型 + 防再派發機制</p>
+          </div>
+        </div>
+
+        <!-- BTC 大盤即時基準卡 -->
+        <div id="btcBanner" class="flex flex-wrap items-center gap-3 px-3.5 py-2 rounded-lg bg-terminal-card border border-terminal-border text-xs">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span class="font-bold text-amber-300">BTCUSDT 基準</span>
+            <span id="btcPrice" class="font-mono text-sm font-bold text-white">--</span>
+            <span id="btcChange" class="font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">--</span>
+          </div>
+          <div class="h-4 w-px bg-terminal-border hidden sm:block"></div>
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400">大盤結構：</span>
+            <span id="btcPhase" class="font-medium text-slate-200">等待掃描...</span>
+          </div>
+          <div class="h-4 w-px bg-terminal-border hidden md:block"></div>
+          <div class="hidden md:flex items-center gap-1.5">
+            <span class="text-slate-400">費率：</span>
+            <span id="btcFunding" class="font-mono text-slate-200">--</span>
+          </div>
+        </div>
+
+        <!-- 掃描控制區 -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- 掃描範圍 -->
+          <div class="flex items-center bg-terminal-card border border-terminal-border rounded-lg p-0.5 text-xs">
+            <button data-top="50" class="top-btn px-2.5 py-1.5 rounded-md font-medium text-slate-400 hover:text-white transition">Top 50</button>
+            <button data-top="100" class="top-btn px-2.5 py-1.5 rounded-md font-medium text-slate-400 hover:text-white transition">Top 100</button>
+            <button data-top="300" class="top-btn px-2.5 py-1.5 rounded-md font-semibold bg-emerald-600 text-white transition">Top 300</button>
+          </div>
+
+          <!-- 時間週期 -->
+          <div class="flex items-center bg-terminal-card border border-terminal-border rounded-lg p-0.5 text-xs font-mono">
+            <button data-tf="1h" class="tf-btn px-2.5 py-1.5 rounded-md font-medium text-slate-400 hover:text-white transition">1H</button>
+            <button data-tf="4h" class="tf-btn px-2.5 py-1.5 rounded-md font-semibold bg-sky-600 text-white transition">4H</button>
+            <button data-tf="1d" class="tf-btn px-2.5 py-1.5 rounded-md font-medium text-slate-400 hover:text-white transition">1D</button>
+          </div>
+
+          <!-- 操作按鈕 -->
+          <button id="btnStartScan" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm shadow-emerald-950 transition">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>重新掃描</span>
+          </button>
+          <button id="btnStopScan" disabled class="px-3 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/35 disabled:opacity-40 disabled:cursor-not-allowed text-rose-300 border border-rose-500/30 text-xs font-semibold transition">
+            停止掃描
+          </button>
+        </div>
+      </div>
+
+      <!-- 第二列：即時掃描進度條與 API 狀態 -->
+      <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 text-xs">
+        <div class="flex items-center gap-2 shrink-0 min-w-[230px]">
+          <span id="statusDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+          <span id="statusText" class="text-slate-300 font-medium">初始化系統中...</span>
+        </div>
+        <div class="flex-1 h-2 bg-terminal-bg rounded-full overflow-hidden border border-terminal-border">
+          <div id="progressBar" class="h-full w-0 bg-gradient-to-r from-emerald-500 via-teal-400 to-sky-400 transition-all duration-200"></div>
+        </div>
+        <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0 font-mono text-[11px] text-slate-400">
+          <span id="progressCount">0 / 300</span>
+          <span id="scanTimer" class="text-slate-500">0.0s</span>
+          <span id="apiHealthBadge" class="px-2 py-0.5 rounded bg-slate-800/80 text-slate-300 border border-terminal-border">API 待命</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主內容區 -->
+  <main class="flex-1 max-w-[1680px] w-full mx-auto px-4 py-4 space-y-4">
+
+    <!-- 頂部統計卡片（點擊可快速篩選） -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <button id="statCardGold" class="text-left p-3.5 rounded-xl bg-terminal-panel border border-terminal-border hover:border-amber-500/50 transition group">
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-slate-400 group-hover:text-amber-300 transition">黃金進場機會（≥ 80 分）</span>
+          <span class="px-1.5 py-0.5 text-[10px] rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">高勝率</span>
+        </div>
+        <div class="mt-1.5 flex items-baseline gap-2">
+          <span id="statGold" class="text-2xl font-bold font-mono text-amber-400">0</span>
+          <span class="text-xs text-slate-500">檔標的</span>
+        </div>
+      </button>
+
+      <button id="statCardPhaseC" class="text-left p-3.5 rounded-xl bg-terminal-panel border border-terminal-border hover:border-emerald-500/50 transition group">
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-slate-400 group-hover:text-emerald-300 transition">Phase C（Spring 測試）</span>
+          <span class="px-1.5 py-0.5 text-[10px] rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">高盈虧比</span>
+        </div>
+        <div class="mt-1.5 flex items-baseline gap-2">
+          <span id="statPhaseC" class="text-2xl font-bold font-mono text-emerald-400">0</span>
+          <span class="text-xs text-slate-500">檔標的</span>
+        </div>
+      </button>
+
+      <button id="statCardPhaseD" class="text-left p-3.5 rounded-xl bg-terminal-panel border border-terminal-border hover:border-sky-500/50 transition group">
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-slate-400 group-hover:text-sky-300 transition">Phase D（SOS/LPS 啟動）</span>
+          <span class="px-1.5 py-0.5 text-[10px] rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">右側優選</span>
+        </div>
+        <div class="mt-1.5 flex items-baseline gap-2">
+          <span id="statPhaseD" class="text-2xl font-bold font-mono text-sky-400">0</span>
+          <span class="text-xs text-slate-500">檔標的</span>
+        </div>
+      </button>
+
+      <button id="statCardWarn" class="text-left p-3.5 rounded-xl bg-terminal-panel border border-terminal-border hover:border-rose-500/50 transition group">
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-slate-400 group-hover:text-rose-300 transition">疑似再派發／主跌警戒</span>
+          <span class="px-1.5 py-0.5 text-[10px] rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">避開做多</span>
+        </div>
+        <div class="mt-1.5 flex items-baseline gap-2">
+          <span id="statWarn" class="text-2xl font-bold font-mono text-rose-400">0</span>
+          <span class="text-xs text-slate-500">檔標的</span>
+        </div>
+      </button>
+    </section>
+
+    <!-- 進階篩選與搜尋工具列 -->
+    <section class="p-3.5 rounded-xl bg-terminal-panel border border-terminal-border flex flex-wrap items-center gap-3 text-xs">
+      <!-- 幣種搜尋 -->
+      <div class="relative flex-1 min-w-[180px] max-w-[240px]">
+        <svg class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
+        </svg>
+        <input id="filterSearch" type="text" placeholder="搜尋幣種（如 SOL、ETH）..."
+          class="w-full pl-9 pr-3 py-1.5 rounded-lg bg-terminal-bg border border-terminal-border text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+      </div>
+
+      <!-- 最低分數滑桿 -->
+      <div class="flex items-center gap-2 bg-terminal-bg px-3 py-1.5 rounded-lg border border-terminal-border">
+        <span class="text-slate-400">最低分數：</span>
+        <input id="filterMinScore" type="range" min="0" max="95" step="5" value="0" class="w-24 accent-emerald-500 cursor-pointer" />
+        <span id="filterMinScoreVal" class="font-mono font-bold text-emerald-400 w-7 text-right">0</span>
+        <button id="btnQuick75" class="ml-1 px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-medium transition">≥ 75 分</button>
+      </div>
+
+      <!-- 階段下拉選單 -->
+      <select id="filterPhase" class="px-3 py-1.5 rounded-lg bg-terminal-bg border border-terminal-border text-slate-200 focus:outline-none focus:border-emerald-500">
+        <option value="ALL">全部威科夫階段</option>
+        <option value="PHASE_D">Phase D（SOS/LPS 啟動）</option>
+        <option value="PHASE_C">Phase C（Spring/Test 測試）</option>
+        <option value="PHASE_B">Phase B（區間築底吸籌）</option>
+        <option value="PHASE_A">Phase A（初步止跌待確認）</option>
+        <option value="MARKDOWN">Markdown / 疑為再派發</option>
+      </select>
+
+      <!-- 核取方塊篩選 -->
+      <label class="flex items-center gap-1.5 cursor-pointer select-none px-2.5 py-1.5 rounded-lg bg-terminal-bg border border-terminal-border hover:border-slate-600">
+        <input id="filterNegFunding" type="checkbox" class="accent-emerald-500 rounded" />
+        <span class="text-slate-300">只看負資金費率</span>
+      </label>
+
+      <label class="flex items-center gap-1.5 cursor-pointer select-none px-2.5 py-1.5 rounded-lg bg-terminal-bg border border-terminal-border hover:border-slate-600">
+        <input id="filterSpringOnly" type="checkbox" class="accent-emerald-500 rounded" />
+        <span class="text-slate-300">只看已出現 Spring 訊號</span>
+      </label>
+
+      <!-- 右側工具按鈕 -->
+      <div class="ml-auto flex items-center gap-2">
+        <span id="filteredCount" class="text-slate-400 font-mono">顯示 0 檔</span>
+        <button id="btnResetFilters" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition">重置</button>
+        <button id="btnExportCsv" class="px-3 py-1.5 rounded-lg bg-sky-600/20 hover:bg-sky-600/35 text-sky-300 border border-sky-500/35 font-semibold flex items-center gap-1.5 transition">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
+          </svg>
+          <span>匯出 CSV</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 主排行榜表格 -->
+    <section class="rounded-xl bg-terminal-panel border border-terminal-border overflow-hidden shadow-lg">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-terminal-card/90 border-b border-terminal-border text-slate-400 uppercase tracking-wider text-[11px] select-none">
+              <th class="py-3 px-3 w-12 text-center">排名</th>
+              <th class="py-3 px-3 cursor-pointer hover:text-white" data-sort="symbol">幣種 / 24H成交額</th>
+              <th class="py-3 px-3 text-right cursor-pointer hover:text-white" data-sort="change24h">現價 / 24H漲跌</th>
+              <th class="py-3 px-3 w-44 cursor-pointer hover:text-white" data-sort="score">威科夫總分 ↓</th>
+              <th class="py-3 px-3">威科夫階段標籤</th>
+              <th class="py-3 px-3">關鍵訊號徽章</th>
+              <th class="py-3 px-3 text-right cursor-pointer hover:text-white" data-sort="rsSpread">相對 BTC 強度</th>
+              <th class="py-3 px-3 text-right cursor-pointer hover:text-white" data-sort="fundingRate">資金費率</th>
+              <th class="py-3 px-3 text-right cursor-pointer hover:text-white" data-sort="rr">預估盈虧比 (R:R)</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody" class="divide-y divide-terminal-border/70">
+            <tr>
+              <td colspan="9" class="py-16 text-center text-slate-400">
+                正在初始化並連線幣安即時行情 API，請稍候...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 底部免責聲明 -->
+    <footer class="pt-1 pb-6 text-center text-[11px] text-slate-500 leading-relaxed">
+      免責聲明：本系統所有指標、威科夫階段判讀、支撐壓力線與交易計畫皆由公開即時市場數據透過量化公式自動運算產生，僅供市場結構研究與輔助分析之用，不構成任何投資或交易建議。加密貨幣與衍生品交易具有高度波動與虧損風險，請務必自行評估並嚴格執行風控。
+    </footer>
+  </main>
+
+  <!-- 右側深度診斷抽屜面板 -->
+  <div id="detailOverlay" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-[2px] flex justify-end">
+    <div id="detailDrawer" class="drawer-enter w-full max-w-[960px] h-full bg-terminal-panel border-l border-terminal-border flex flex-col overflow-hidden shadow-2xl">
+      <!-- 抽屜標題列 -->
+      <div class="px-5 py-3.5 bg-terminal-card border-b border-terminal-border flex items-center justify-between gap-3 shrink-0">
+        <div class="flex flex-wrap items-center gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 id="detailSymbol" class="text-lg font-bold text-white font-mono">--</h2>
+              <span id="detailMarketBadge" class="px-1.5 py-0.5 text-[10px] rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 font-mono">PERP</span>
+              <span id="detailPhaseBadge" class="px-2 py-0.5 text-[11px] rounded font-medium">--</span>
+            </div>
+            <div class="flex items-center gap-3 mt-0.5 text-xs">
+              <span id="detailPrice" class="font-mono font-semibold text-slate-100">--</span>
+              <span id="detailChange" class="font-mono">--</span>
+              <span id="detailFunding" class="font-mono text-slate-400">費率：--</span>
+              <span id="detailOI" class="font-mono text-slate-400">持倉量(OI)：讀取中...</span>
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="text-right">
+            <div class="text-[10px] text-slate-400">威科夫總分</div>
+            <div id="detailScoreBig" class="text-2xl font-bold font-mono leading-none">--</div>
+          </div>
+          <button id="btnCloseDetail" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition" title="關閉 (ESC)">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 抽屜可捲動主體 -->
+      <div class="flex-1 overflow-y-auto p-5 space-y-5">
+
+        <!-- 互動式 K 線圖與 CVD 面板 -->
+        <div class="rounded-xl bg-terminal-bg border border-terminal-border overflow-hidden">
+          <div class="px-3.5 py-2 bg-terminal-card/70 border-b border-terminal-border flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="font-semibold text-slate-200">K 線結構與威科夫標記 (<span id="detailTfLabel">4H</span>)</span>
+              <span class="flex items-center gap-1 text-amber-300"><i class="w-2.5 h-0.5 bg-amber-400 inline-block"></i> EMA20</span>
+              <span class="flex items-center gap-1 text-indigo-300"><i class="w-2.5 h-0.5 bg-indigo-400 inline-block"></i> EMA50</span>
+              <span class="flex items-center gap-1 text-sky-300"><i class="w-2.5 h-0.5 bg-sky-400 inline-block"></i> Creek / 支撐</span>
+              <span class="flex items-center gap-1 text-rose-400"><i class="w-2.5 h-0.5 border-t border-dashed border-rose-400 inline-block"></i> 止損 SL</span>
+              <span class="flex items-center gap-1 text-emerald-400"><i class="w-2.5 h-0.5 border-t border-dashed border-emerald-400 inline-block"></i> 目標 TP</span>
+            </div>
+            <span class="text-slate-500">滾輪縮放・拖曳平移</span>
+          </div>
+          <div id="mainChartContainer" class="w-full h-[340px]"></div>
+          <div class="px-3.5 py-1.5 bg-terminal-card/50 border-y border-terminal-border flex items-center justify-between text-[11px]">
+            <span class="text-slate-300 font-medium">近似主動買賣累計差（CVD = Σ(2 × 主動買量 − 總量)）</span>
+            <span id="detailCvdNote" class="font-mono text-slate-400">--</span>
+          </div>
+          <div id="cvdChartContainer" class="w-full h-[120px]"></div>
+        </div>
+
+        <!-- 交易計畫與一鍵複製 -->
+        <div class="rounded-xl bg-terminal-card border border-terminal-border p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-white">威科夫量化交易計畫（結構參考）</h3>
+              <p id="detailEntryAdvice" class="text-xs text-emerald-300 mt-0.5">--</p>
+            </div>
+            <button id="btnCopyPlan" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/40 text-xs font-semibold flex items-center gap-1.5 transition">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              <span>一鍵複製交易計畫</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+            <div class="p-2.5 rounded-lg bg-terminal-bg border border-terminal-border">
+              <div class="text-[11px] text-slate-400">區間下緣（支撐）</div>
+              <div id="planSupport" class="font-mono font-bold text-sky-300 mt-1">--</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-terminal-bg border border-terminal-border">
+              <div class="text-[11px] text-slate-400">區間上緣（Creek）</div>
+              <div id="planCreek" class="font-mono font-bold text-amber-300 mt-1">--</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-terminal-bg border border-rose-500/30">
+              <div class="text-[11px] text-rose-300">失效止損位（SL）</div>
+              <div id="planSL" class="font-mono font-bold text-rose-400 mt-1">--</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-terminal-bg border border-emerald-500/30">
+              <div class="text-[11px] text-emerald-300">第一目標（TP1）</div>
+              <div id="planTP1" class="font-mono font-bold text-emerald-400 mt-1">--</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-terminal-bg border border-emerald-500/30">
+              <div class="text-[11px] text-emerald-300">第二目標（TP2）</div>
+              <div id="planTP2" class="font-mono font-bold text-emerald-300 mt-1">--</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-terminal-bg border border-amber-500/30">
+              <div class="text-[11px] text-amber-300">預估盈虧比 (R:R)</div>
+              <div id="planRR" class="font-mono font-bold text-amber-400 mt-1">--</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 五大維度評分拆解與扣分明細 -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="rounded-xl bg-terminal-card border border-terminal-border p-4 space-y-3">
+            <h3 class="text-sm font-bold text-white flex items-center justify-between">
+              <span>五大維度量化評分拆解</span>
+              <span id="detailRawScore" class="font-mono text-xs text-slate-400">原始總分：-- / 100</span>
+            </h3>
+            <div id="detailDimBars" class="space-y-3"></div>
+          </div>
+
+          <div class="rounded-xl bg-terminal-card border border-terminal-border p-4 space-y-3">
+            <h3 class="text-sm font-bold text-white flex items-center justify-between">
+              <span>觸發條件與防再派發扣分明細</span>
+              <span id="detailPenaltyTotal" class="font-mono text-xs text-rose-400">扣分：0</span>
+            </h3>
+            <div id="detailBreakdownList" class="space-y-2 text-xs max-h-[380px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+
+        <!-- 抽屜免責提示 -->
+        <p class="text-[11px] text-slate-500 text-center pb-2">
+          本診斷報告由即時行情自動推算，止損與目標位依據 ATR(14) 與威科夫因果箱體等幅測算，請結合大盤流動性與個人倉位管理使用。
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 通知 -->
+  <div id="toast" class="fixed bottom-5 right-5 z-[60] hidden px-4 py-2.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold shadow-xl border border-emerald-400/40"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. 全域常數與狀態管理
+  // =========================================================================
+  const FAPI_BASE = 'https://fapi.binance.com';
+  const SAPI_BASE = 'https://api.binance.com';
+
+  const STABLECOINS = new Set([
+    'USDT', 'USDC', 'FDUSD', 'USDE', 'DAI', 'TUSD', 'BUSD', 'USDP',
+    'USD1', 'USDS', 'EUR', 'AEUR', 'USTC', 'PYUSD', 'RLUSD', 'BFUSD',
+    'EURI', 'XUSD', 'PAX', 'SUSD', 'FRAX', 'LUSD', 'GUSD', 'EURT'
+  ]);
+
+  const PHASE_META = {
+    PHASE_D: {
+      label: 'Phase D（SOS/LPS 啟動，右側優選）',
+      short: 'Phase D 啟動',
+      cls: 'bg-sky-500/15 text-sky-300 border border-sky-500/40'
+    },
+    PHASE_C: {
+      label: 'Phase C（Spring/Test 測試，高盈虧比）',
+      short: 'Phase C 彈簧',
+      cls: 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40'
+    },
+    PHASE_B: {
+      label: 'Phase B（區間築底吸籌，觀察名單）',
+      short: 'Phase B 築底',
+      cls: 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/40'
+    },
+    PHASE_A: {
+      label: 'Phase A（初步止跌 SC/AR，待確認）',
+      short: 'Phase A 止跌',
+      cls: 'bg-slate-600/25 text-slate-300 border border-slate-500/40'
+    },
+    MARKDOWN: {
+      label: 'Markdown / 疑為再派發（避開做多）',
+      short: '疑為再派發',
+      cls: 'bg-rose-500/15 text-rose-300 border border-rose-500/40'
+    }
+  };
+
+  const state = {
+    topN: 300,
+    timeframe: '4h',
+    scanning: false,
+    sessionId: 0,
+    abortController: null,
+    startTime: 0,
+    timerInterval: null,
+    btcContext: null,
+    results: [],           // 已完成評分的幣種結果陣列
+    resultMap: new Map(),  // symbol -> result
+    fundingMap: new Map(), // symbol -> { rate, markPrice }
+    sortKey: 'score',
+    sortDir: 'desc',
+    filters: {
+      search: '',
+      minScore: 0,
+      phase: 'ALL',
+      negFunding: false,
+      springOnly: false
+    },
+    selectedSymbol: null,
+    charts: {
+      main: null,
+      cvd: null,
+      resizeObserver: null
+    }
+  };
+
+  // =========================================================================
+  // 2. DOM 參照
+  // =========================================================================
+  const el = {
+    btcPrice: document.getElementById('btcPrice'),
+    btcChange: document.getElementById('btcChange'),
+    btcPhase: document.getElementById('btcPhase'),
+    btcFunding: document.getElementById('btcFunding'),
+    btnStartScan: document.getElementById('btnStartScan'),
+    btnStopScan: document.getElementById('btnStopScan'),
+    statusDot: document.getElementById('statusDot'),
+    statusText: document.getElementById('statusText'),
+    progressBar: document.getElementById('progressBar'),
+    progressCount: document.getElementById('progressCount'),
+    scanTimer: document.getElementById('scanTimer'),
+    apiHealthBadge: document.getElementById('apiHealthBadge'),
+    statGold: document.getElementById('statGold'),
+    statPhaseC: document.getElementById('statPhaseC'),
+    statPhaseD: document.getElementById('statPhaseD'),
+    statWarn: document.getElementById('statWarn'),
+    statCardGold: document.getElementById('statCardGold'),
+    statCardPhaseC: document.getElementById('statCardPhaseC'),
+    statCardPhaseD: document.getElementById('statCardPhaseD'),
+    statCardWarn: document.getElementById('statCardWarn'),
+    filterSearch: document.getElementById('filterSearch'),
+    filterMinScore: document.getElementById('filterMinScore'),
+    filterMinScoreVal: document.getElementById('filterMinScoreVal'),
+    btnQuick75: document.getElementById('btnQuick75'),
+    filterPhase: document.getElementById('filterPhase'),
+    filterNegFunding: document.getElementById('filterNegFunding'),
+    filterSpringOnly: document.getElementById('filterSpringOnly'),
+    filteredCount: document.getElementById('filteredCount'),
+    btnResetFilters: document.getElementById('btnResetFilters'),
+    btnExportCsv: document.getElementById('btnExportCsv'),
+    tableBody: document.getElementById('tableBody'),
+    detailOverlay: document.getElementById('detailOverlay'),
+    detailSymbol: document.getElementById('detailSymbol'),
+    detailMarketBadge: document.getElementById('detailMarketBadge'),
+    detailPhaseBadge: document.getElementById('detailPhaseBadge'),
+    detailPrice: document.getElementById('detailPrice'),
+    detailChange: document.getElementById('detailChange'),
+    detailFunding: document.getElementById('detailFunding'),
+    detailOI: document.getElementById('detailOI'),
+    detailScoreBig: document.getElementById('detailScoreBig'),
+    detailTfLabel: document.getElementById('detailTfLabel'),
+    detailCvdNote: document.getElementById('detailCvdNote'),
+    detailEntryAdvice: document.getElementById('detailEntryAdvice'),
+    planSupport: document.getElementById('planSupport'),
+    planCreek: document.getElementById('planCreek'),
+    planSL: document.getElementById('planSL'),
+    planTP1: document.getElementById('planTP1'),
+    planTP2: document.getElementById('planTP2'),
+    planRR: document.getElementById('planRR'),
+    detailRawScore: document.getElementById('detailRawScore'),
+    detailDimBars: document.getElementById('detailDimBars'),
+    detailPenaltyTotal: document.getElementById('detailPenaltyTotal'),
+    detailBreakdownList: document.getElementById('detailBreakdownList'),
+    mainChartContainer: document.getElementById('mainChartContainer'),
+    cvdChartContainer: document.getElementById('cvdChartContainer'),
+    btnCloseDetail: document.getElementById('btnCloseDetail'),
+    btnCopyPlan: document.getElementById('btnCopyPlan'),
+    toast: document.getElementById('toast')
+  };
+
+  // =========================================================================
+  // 3. 工具函式（格式化、防限流 Fetch、數學輔助）
+  // =========================================================================
+  function sleep(ms, signal) {
+    return new Promise((resolve, reject) => {
+      if (signal && signal.aborted) return reject(new DOMException('Aborted', 'AbortError'));
+      const id = setTimeout(resolve, ms);
+      if (signal) {
+        signal.addEventListener('abort', () => {
+          clearTimeout(id);
+          reject(new DOMException('Aborted', 'AbortError'));
+        }, { once: true });
+      }
+    });
+  }
+
+  function showToast(msg, isError = false) {
+    el.toast.textContent = msg;
+    el.toast.className = `fixed bottom-5 right-5 z-[60] px-4 py-2.5 rounded-lg text-white text-xs font-semibold shadow-xl border ${
+      isError ? 'bg-rose-600 border-rose-400/40' : 'bg-emerald-600 border-emerald-400/40'
+    }`;
+    el.toast.classList.remove('hidden');
+    clearTimeout(showToast._tid);
+    showToast._tid = setTimeout(() => el.toast.classList.add('hidden'), 2600);
+  }
+
+  function getPricePrecision(price) {
+    if (!Number.isFinite(price) || price === 0) return 4;
+    const abs = Math.abs(price);
+    if (abs >= 1000) return 2;
+    if (abs >= 10) return 3;
+    if (abs >= 1) return 4;
+    if (abs >= 0.01) return 5;
+    if (abs >= 0.0001) return 6;
+    return 8;
+  }
+
+  function fmtPrice(price) {
+    if (!Number.isFinite(price)) return '--';
+    const d = getPricePrecision(price);
+    return price.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+
+  function fmtPct(val, digits = 2, signed = true) {
+    if (!Number.isFinite(val)) return '--';
+    const prefix = signed && val > 0 ? '+' : '';
+    return `${prefix}${val.toFixed(digits)}%`;
+  }
+
+  function fmtCompactUsd(val) {
+    if (!Number.isFinite(val)) return '--';
+    if (val >= 1e9) return `$${(val / 1e9).toFixed(2)}B`;
+    if (val >= 1e6) return `$${(val / 1e6).toFixed(1)}M`;
+    if (val >= 1e3) return `$${(val / 1e3).toFixed(0)}K`;
+    return `$${val.toFixed(0)}`;
+  }
+
+  function fmtCompactNum(val) {
+    if (!Number.isFinite(val)) return '--';
+    const abs = Math.abs(val);
+    const sign = val < 0 ? '-' : '';
+    if (abs >= 1e9) return `${sign}${(abs / 1e9).toFixed(2)}B`;
+    if (abs >= 1e6) return `${sign}${(abs / 1e6).toFixed(2)}M`;
+    if (abs >= 1e3) return `${sign}${(abs / 1e3).toFixed(1)}K`;
+    return `${sign}${abs.toFixed(2)}`;
+  }
+
+  function quantile(sortedArr, q) {
+    if (!sortedArr.length) return 0;
+    const pos = (sortedArr.length - 1) * q;
+    const base = Math.floor(pos);
+    const rest = pos - base;
+    if (sortedArr[base + 1] !== undefined) {
+      return sortedArr[base] + rest * (sortedArr[base + 1] - sortedArr[base]);
+    }
+    return sortedArr[base];
+  }
+
+  function mean(arr) {
+    if (!arr.length) return 0;
+    let s = 0;
+    for (let i = 0; i < arr.length; i++) s += arr[i];
+    return s / arr.length;
+  }
+
+  function setApiHealth(text, mode = 'ok') {
+    el.apiHealthBadge.textContent = text;
+    if (mode === 'ok') {
+      el.apiHealthBadge.className = 'px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+    } else if (mode === 'warn') {
+      el.apiHealthBadge.className = 'px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30';
+    } else if (mode === 'err') {
+      el.apiHealthBadge.className = 'px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30';
+    } else {
+      el.apiHealthBadge.className = 'px-2 py-0.5 rounded bg-slate-800/80 text-slate-300 border border-terminal-border';
+    }
+  }
+
+  // 防限流自動退避 Fetch（處理 429 / 418 / 網路暫時異常）
+  async function fetchJsonSafe(url, signal, maxRetries = 3) {
+    let attempt = 0;
+    while (true) {
+      if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
+      try {
+        const res = await fetch(url, { signal, cache: 'no-store' });
+        if (res.status === 429 || res.status === 418) {
+          attempt++;
+          if (attempt > maxRetries) throw new Error(`HTTP ${res.status} 限流重試失敗`);
+          const retryAfter = parseInt(res.headers.get('Retry-After') || '0', 10);
+          const backoff = retryAfter > 0 ? retryAfter * 1000 : Math.min(8000, 1200 * Math.pow(2, attempt - 1));
+          setApiHealth(`429 限流退避 ${(backoff / 1000).toFixed(1)}s`, 'warn');
+          await sleep(backoff, signal);
+          continue;
+        }
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        return await res.json();
+      } catch (err) {
+        if (err.name === 'AbortError') throw err;
+        attempt++;
+        if (attempt > maxRetries) throw err;
+        await sleep(600 * attempt, signal);
+      }
+    }
+  }
+
+  // =========================================================================
+  // 4. 技術指標數學引擎（EMA / SMA / ATR / RSI / BBW / CVD）
+  // =========================================================================
+  function parseKlines(raw) {
+    const out = [];
+    let cumCvd = 0;
+    for (let i = 0; i < raw.length; i++) {
+      const r = raw[i];
+      const openTime = Number(r[0]);
+      const open = parseFloat(r[1]);
+      const high = parseFloat(r[2]);
+      const low = parseFloat(r[3]);
+      const close = parseFloat(r[4]);
+      const volume = parseFloat(r[5]);
+      const quoteVolume = parseFloat(r[7]);
+      const takerBuyVol = parseFloat(r[9]);
+      const delta = 2 * takerBuyVol - volume;
+      cumCvd += delta;
+      out.push({
+        openTime,
+        timeSec: Math.floor(openTime / 1000),
+        open,
+        high,
+        low,
+        close,
+        volume,
+        quoteVolume,
+        takerBuyVol,
+        delta,
+        cvd: cumCvd
+      });
+    }
+    return out;
+  }
+
+  function calcSMA(values, period) {
+    const out = new Array(values.length).fill(null);
+    let sum = 0;
+    for (let i = 0; i < values.length; i++) {
+      sum += values[i];
+      if (i >= period) sum -= values[i - period];
+      if (i >= period - 1) out[i] = sum / period;
+    }
+    return out;
+  }
+
+  function calcEMA(values, period) {
+    const out = new Array(values.length).fill(null);
+    if (values.length < period) return out;
+    const k = 2 / (period + 1);
+    let ema = 0;
+    for (let i = 0; i < period; i++) ema += values[i];
+    ema /= period;
+    out[period - 1] = ema;
+    for (let i = period; i < values.length; i++) {
+      ema = values[i] * k + ema * (1 - k);
+      out[i] = ema;
+    }
+    return out;
+  }
+
+  function calcATR(klines, period = 14) {
+    const n = klines.length;
+    const tr = new Array(n).fill(0);
+    for (let i = 0; i < n; i++) {
+      const k = klines[i];
+      if (i === 0) {
+        tr[i] = k.high - k.low;
+      } else {
+        const pc = klines[i - 1].close;
+        tr[i] = Math.max(k.high - k.low, Math.abs(k.high - pc), Math.abs(k.low - pc));
+      }
+    }
+    const atr = new Array(n).fill(null);
+    if (n < period) return atr;
+    let sum = 0;
+    for (let i = 0; i < period; i++) sum += tr[i];
+    atr[period - 1] = sum / period;
+    for (let i = period; i < n; i++) {
+      atr[i] = (atr[i - 1] * (period - 1) + tr[i]) / period;
+    }
+    return atr;
+  }
+
+  function calcRSI(closes, period = 14) {
+    const n = closes.length;
+    const rsi = new Array(n).fill(null);
+    if (n <= period) return rsi;
+    let avgGain = 0;
+    let avgLoss = 0;
+    for (let i = 1; i <= period; i++) {
+      const diff = closes[i] - closes[i - 1];
+      if (diff >= 0) avgGain += diff;
+      else avgLoss -= diff;
+    }
+    avgGain /= period;
+    avgLoss /= period;
+    rsi[period] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+    for (let i = period + 1; i < n; i++) {
+      const diff = closes[i] - closes[i - 1];
+      const gain = diff > 0 ? diff : 0;
+      const loss = diff < 0 ? -diff : 0;
+      avgGain = (avgGain * (period - 1) + gain) / period;
+      avgLoss = (avgLoss * (period - 1) + loss) / period;
+      rsi[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+    }
+    return rsi;
+  }
+
+  function calcBBW(closes, period = 20, mult = 2) {
+    const n = closes.length;
+    const bbw = new Array(n).fill(null);
+    for (let i = period - 1; i < n; i++) {
+      let sum = 0;
+      for (let j = i - period + 1; j <= i; j++) sum += closes[j];
+      const mid = sum / period;
+      let variance = 0;
+      for (let j = i - period + 1; j <= i; j++) {
+        const d = closes[j] - mid;
+        variance += d * d;
+      }
+      const std = Math.sqrt(variance / period);
+      bbw[i] = mid > 0 ? (2 * mult * std) / mid : 0;
+    }
+    return bbw;
+  }
+
+  // =========================================================================
+  // 5. 威科夫吸籌量化評分核心引擎（滿分 100 + 防再派發一票否決扣分）
+  // =========================================================================
+  function evaluateWyckoff(meta, klines, btcContext, fundingRate) {
+    const n = klines.length;
+    if (n < 45) return null;
+
+    const closes = klines.map(k => k.close);
+    const vols = klines.map(k => k.volume);
+    const ema20 = calcEMA(closes, 20);
+    const ema50 = calcEMA(closes, 50);
+    const atr14Arr = calcATR(klines, 14);
+    const rsi14Arr = calcRSI(closes, 14);
+    const bbw20Arr = calcBBW(closes, 20, 2);
+    const volSma20 = calcSMA(vols, 20);
+
+    const lastIdx = n - 1;
+    const last = klines[lastIdx];
+    const close = last.close;
+    const curAtr = atr14Arr[lastIdx] || (close * 0.03);
+    const curRsi = rsi14Arr[lastIdx] ?? 50;
+    const curEma20 = ema20[lastIdx] || close;
+    const curEma50 = ema50[lastIdx] || close;
+    const curVolSma = volSma20[lastIdx] || mean(vols.slice(-20)) || 1;
+
+    // -----------------------------------------------------------------------
+    // 自動辨識交易區間 TR（Support / Creek）
+    // -----------------------------------------------------------------------
+    const trStart = Math.max(0, n - 60);
+    const trPriorEnd = Math.max(trStart + 18, n - 8);
+    const trBaseSlice = klines.slice(trStart, trPriorEnd);
+    const trFullSlice = klines.slice(trStart, n);
+
+    const baseLowerBodies = trBaseSlice.map(k => Math.min(k.open, k.close)).sort((a, b) => a - b);
+    const baseLows = trBaseSlice.map(k => k.low).sort((a, b) => a - b);
+    const baseHighs = trBaseSlice.map(k => k.high).sort((a, b) => a - b);
+    const fullHighs = trFullSlice.map(k => k.high).sort((a, b) => a - b);
+
+    let trSupport = (quantile(baseLowerBodies, 0.08) + quantile(baseLows, 0.12)) / 2;
+    let trResistance = Math.max(quantile(baseHighs, 0.94), quantile(fullHighs, 0.88));
+    if (trResistance <= trSupport * 1.035) {
+      trResistance = Math.max(...trFullSlice.map(k => k.high));
+      trSupport = Math.min(...trBaseSlice.map(k => k.low));
+    }
+    const trHeight = Math.max(trResistance - trSupport, curAtr * 1.8);
+    const trMid = (trSupport + trResistance) / 2;
+
+    const breakdown = [];
+    const signals = [];
+    const markers = { sc: null, spring: null, test: null, sos: null };
+
+    // =======================================================================
+    // 維度一：前置回撤與「因」的橫盤築底（Phase A–B 結構，滿分 25 分）
+    // =======================================================================
+    const high120 = Math.max(...klines.map(k => k.high));
+    const drawdown = high120 > 0 ? (high120 - close) / high120 : 0;
+    let d1Drawdown = 0;
+    if (drawdown >= 0.25 && drawdown <= 0.65) {
+      d1Drawdown = 8;
+    } else if ((drawdown >= 0.20 && drawdown < 0.25) || (drawdown > 0.65 && drawdown <= 0.75)) {
+      d1Drawdown = 6.5;
+    } else if ((drawdown >= 0.12 && drawdown < 0.20) || (drawdown > 0.75 && drawdown <= 0.85)) {
+      d1Drawdown = 4;
+    } else if (drawdown >= 0.08 && drawdown < 0.12) {
+      d1Drawdown = 2;
+    } else {
+      d1Drawdown = 0;
+    }
+    breakdown.push({
+      dim: 1,
+      name: '低位回撤確認',
+      score: d1Drawdown,
+      max: 8,
+      detail: `距近 ${n} 根高點回撤 ${(drawdown * 100).toFixed(1)}%（理想區間 20%–75%）`
+    });
+
+    const recentBbwVals = bbw20Arr.slice(-15).filter(v => v !== null);
+    const earlierBbwVals = bbw20Arr.slice(Math.max(0, n - 55), Math.max(0, n - 20)).filter(v => v !== null);
+    const recentBbw = mean(recentBbwVals);
+    const earlierBbw = mean(earlierBbwVals) || recentBbw || 0.1;
+    const bbwRatio = earlierBbw > 0 ? recentBbw / earlierBbw : 1;
+
+    const recentAtrPct = mean(atr14Arr.slice(-15).map((a, idx) => {
+      const c = closes[n - 15 + idx];
+      return (a && c) ? a / c : 0;
+    }));
+    const earlierAtrPct = mean(atr14Arr.slice(Math.max(0, n - 55), Math.max(0, n - 20)).map((a, idx) => {
+      const c = closes[Math.max(0, n - 55) + idx];
+      return (a && c) ? a / c : 0;
+    })) || recentAtrPct || 0.03;
+    const atrRatio = earlierAtrPct > 0 ? recentAtrPct / earlierAtrPct : 1;
+    const volContractionRatio = (bbwRatio + atrRatio) / 2;
+
+    let volConvPts = 0;
+    if (volContractionRatio <= 0.65) volConvPts = 5;
+    else if (volContractionRatio <= 0.80) volConvPts = 4;
+    else if (volContractionRatio <= 0.95) volConvPts = 2.5;
+    else if (volContractionRatio <= 1.08) volConvPts = 1;
+
+    const trEvalSlice = klines.slice(Math.max(0, n - 45));
+    let inTrCount = 0;
+    for (const k of trEvalSlice) {
+      if (k.close >= trSupport * 0.975 && k.close <= trResistance * 1.03) inTrCount++;
+    }
+    const inTrRatio = inTrCount / trEvalSlice.length;
+    let causePts = 0;
+    if (inTrRatio >= 0.80) causePts = 5;
+    else if (inTrRatio >= 0.68) causePts = 4;
+    else if (inTrRatio >= 0.55) causePts = 2.5;
+    else if (inTrRatio >= 0.42) causePts = 1;
+
+    const d1RangeVol = Math.min(10, volConvPts + causePts);
+    breakdown.push({
+      dim: 1,
+      name: '箱體築底與波動收斂',
+      score: d1RangeVol,
+      max: 10,
+      detail: `波動收斂比 ${(volContractionRatio * 100).toFixed(0)}%，近 45 根有 ${(inTrRatio * 100).toFixed(0)}% 位於 TR 區間內`
+    });
+
+    let supportTouches = 0;
+    let lastTouchIdx = -10;
+    for (let i = trStart; i < n; i++) {
+      const k = klines[i];
+      const nearSup = k.low <= trSupport * 1.025 && k.low >= trSupport * 0.92;
+      const bodyHeld = Math.min(k.open, k.close) >= trSupport * 0.975 && k.close >= trSupport * 0.985;
+      if (nearSup && bodyHeld && (i - lastTouchIdx >= 3)) {
+        supportTouches++;
+        lastTouchIdx = i;
+      }
+    }
+    let d1Support = 0;
+    if (supportTouches >= 3) d1Support = 7;
+    else if (supportTouches === 2) d1Support = 5;
+    else if (supportTouches === 1) d1Support = 2;
+
+    breakdown.push({
+      dim: 1,
+      name: '支撐反覆有效測試',
+      score: d1Support,
+      max: 7,
+      detail: `區間下緣（±2.5%）有效測試 ${supportTouches} 次且實體未有效跌破`
+    });
+
+    const dim1 = d1Drawdown + d1RangeVol + d1Support;
+
+    // =======================================================================
+    // 維度二：Phase C 彈簧效應與測試（Spring & Test，滿分 25 分）
+    // =======================================================================
+    let d2Spring = 0;
+    let springIdx = -1;
+    let springLow = null;
+    let springDesc = '近 15 根尚未偵測到明確破底翻（Spring）結構';
+
+    const springStart = Math.max(trStart + 5, n - 15);
+    for (let i = springStart; i < n; i++) {
+      const k = klines[i];
+      const piercePct = (trSupport - k.low) / trSupport;
+      if (piercePct >= 0.005 && piercePct <= 0.08) {
+        const body = Math.max(Math.abs(k.close - k.open), k.close * 0.0012);
+        const lowerWick = Math.min(k.open, k.close) - k.low;
+        const wickRatio = lowerWick / body;
+        const reclaimedSameBar = k.close >= trSupport * 0.995;
+        const reclaimedNextBar = (i + 1 < n) && klines[i + 1].close >= trSupport * 1.002 && klines[i + 1].close > klines[i + 1].open;
+
+        if (reclaimedSameBar) {
+          let pts = 11;
+          if (wickRatio >= 1.2) pts += 4;
+          else if (wickRatio >= 0.8) pts += 2.5;
+          else pts += 1;
+          pts = Math.min(15, pts);
+          if (pts >= d2Spring) {
+            d2Spring = pts;
+            springIdx = i;
+            springLow = k.low;
+            springDesc = `偵測到單根 Spring：向下刺穿支撐 ${(piercePct * 100).toFixed(2)}% 後強勢收回，下影線為實體 ${wickRatio.toFixed(1)} 倍`;
+          }
+        } else if (reclaimedNextBar) {
+          const pts = 11.5;
+          if (pts > d2Spring) {
+            d2Spring = pts;
+            springIdx = i;
+            springLow = k.low;
+            springDesc = `偵測到雙根破底翻（Shakeout）：刺穿 ${(piercePct * 100).toFixed(2)}% 後次根陽線強勢拉回支撐上方`;
+          }
+        }
+      }
+    }
+
+    if (d2Spring === 0) {
+      for (let i = springStart; i < n; i++) {
+        const k = klines[i];
+        const nearPct = Math.abs(k.low - trSupport) / trSupport;
+        const body = Math.max(Math.abs(k.close - k.open), k.close * 0.0012);
+        const lowerWick = Math.min(k.open, k.close) - k.low;
+        if (nearPct <= 0.012 && k.close > trSupport && lowerWick / body >= 1.4) {
+          d2Spring = 5;
+          springIdx = i;
+          springLow = k.low;
+          springDesc = `支撐邊緣出現長下影線拒絕下跌（下影線 ${(lowerWick / body).toFixed(1)}x 實體，未深破）`;
+        }
+      }
+    }
+
+    if (d2Spring >= 10) {
+      signals.push({ text: 'Spring 破底翻', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' });
+      markers.spring = springIdx;
+    }
+
+    breakdown.push({
+      dim: 2,
+      name: 'Spring 破底翻訊號',
+      score: d2Spring,
+      max: 15,
+      detail: springDesc
+    });
+
+    let d2Test = 0;
+    let testIdx = -1;
+    let testDesc = '尚未出現縮量墊高二次測試（Test / LPS）';
+
+    let anchorIdx = springIdx;
+    let anchorLowVal = springLow;
+    if (anchorIdx < 0 || anchorIdx >= n - 2) {
+      let minL = Infinity;
+      let minI = -1;
+      for (let i = Math.max(0, n - 35); i < n - 3; i++) {
+        if (klines[i].low < minL) {
+          minL = klines[i].low;
+          minI = i;
+        }
+      }
+      anchorIdx = minI;
+      anchorLowVal = minL;
+    }
+
+    if (anchorIdx >= 0 && anchorIdx < n - 2) {
+      let bestPullbackLow = Infinity;
+      let bestPullbackIdx = -1;
+      const pullbackVols = [];
+
+      for (let i = anchorIdx + 1; i < n; i++) {
+        const k = klines[i];
+        const isPullbackBar = k.close <= k.open || k.low <= trMid * 1.02;
+        if (isPullbackBar) {
+          pullbackVols.push(k.volume / (volSma20[i] || curVolSma));
+          if (k.low < bestPullbackLow) {
+            bestPullbackLow = k.low;
+            bestPullbackIdx = i;
+          }
+        }
+      }
+
+      if (bestPullbackIdx > anchorIdx && bestPullbackLow > anchorLowVal * 1.003 && close >= trSupport * 0.995) {
+        const avgPullbackVolRatio = pullbackVols.length ? mean(pullbackVols) : 1;
+        const testBarVolRatio = klines[bestPullbackIdx].volume / (volSma20[bestPullbackIdx] || curVolSma);
+        const effVolRatio = Math.min(avgPullbackVolRatio, testBarVolRatio);
+
+        if (effVolRatio < 0.65) {
+          d2Test = 10;
+        } else if (effVolRatio < 0.75) {
+          d2Test = 8.5;
+        } else if (effVolRatio < 0.90) {
+          d2Test = 6;
+        } else {
+          d2Test = 3.5;
+        }
+        testIdx = bestPullbackIdx;
+        testDesc = `回踩形成更高低點（Higher Low +${(((bestPullbackLow - anchorLowVal) / anchorLowVal) * 100).toFixed(2)}%），回調量能為 20 期均量 ${(effVolRatio * 100).toFixed(0)}%`;
+        if (d2Test >= 8) {
+          signals.push({ text: '縮量測試', cls: 'bg-teal-500/20 text-teal-300 border-teal-500/40' });
+          markers.test = testIdx;
+        }
+      }
+    }
+
+    breakdown.push({
+      dim: 2,
+      name: '縮量二次測試 (Test/LPS)',
+      score: d2Test,
+      max: 10,
+      detail: testDesc
+    });
+
+    const dim2 = d2Spring + d2Test;
+
+    // =======================================================================
+    // 維度三：努力與結果——量價吸收與主動買盤（滿分 20 分）
+    // =======================================================================
+    const p1Start = Math.max(0, n - 55);
+    const p1End = Math.max(p1Start + 5, n - 18);
+    const p2Start = Math.max(p1End, n - 18);
+
+    let t1 = p1Start;
+    for (let i = p1Start; i < p1End; i++) {
+      if (klines[i].low < klines[t1].low) t1 = i;
+    }
+    let t2 = p2Start;
+    for (let i = p2Start; i < n; i++) {
+      if (klines[i].low < klines[t2].low) t2 = i;
+    }
+
+    const cvdSlice = klines.slice(p1Start).map(k => k.cvd);
+    const cvdSpan = Math.max(1e-9, Math.max(...cvdSlice) - Math.min(...cvdSlice));
+    const priceDiffPct = (klines[t2].low - klines[t1].low) / klines[t1].low;
+    const cvdDiffNorm = (klines[t2].cvd - klines[t1].cvd) / cvdSpan;
+
+    let d3Cvd = 0;
+    let cvdDesc = '近兩次低點未見明確 CVD 底背離';
+    if (priceDiffPct <= 0.02 && cvdDiffNorm > 0.08) {
+      d3Cvd = 8;
+      cvdDesc = `明顯 CVD 底背離：價格低點變動 ${fmtPct(priceDiffPct * 100)}，主動買盤 CVD 逆勢墊高 +${(cvdDiffNorm * 100).toFixed(0)}% 振幅`;
+      signals.push({ text: 'CVD背離', cls: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40' });
+    } else if (priceDiffPct <= 0.02 && cvdDiffNorm >= -0.02) {
+      d3Cvd = 5.5;
+      cvdDesc = `CVD 持平吸收：價格二次探底（${fmtPct(priceDiffPct * 100)}）但主動買賣差未破前低`;
+    } else if (klines[lastIdx].cvd > klines[Math.max(0, n - 15)].cvd) {
+      d3Cvd = 3.5;
+      cvdDesc = '近 15 根 K 線累計主動買盤 CVD 溫和回升';
+    }
+
+    breakdown.push({
+      dim: 3,
+      name: 'CVD 量價底背離',
+      score: d3Cvd,
+      max: 8,
+      detail: cvdDesc
+    });
+
+    const last20 = klines.slice(-20);
+    const upVols = last20.filter(k => k.close >= k.open).map(k => k.volume);
+    const downVols = last20.filter(k => k.close < k.open).map(k => k.volume);
+    const avgUpVol = upVols.length ? mean(upVols) : 0;
+    const avgDownVol = downVols.length ? mean(downVols) : 0;
+    const upDownVolRatio = avgDownVol > 0 ? avgUpVol / avgDownVol : (avgUpVol > 0 ? 2 : 1);
+
+    let d3VolRatio = 0;
+    if (upDownVolRatio >= 1.5) d3VolRatio = 6;
+    else if (upDownVolRatio >= 1.35) d3VolRatio = 5;
+    else if (upDownVolRatio >= 1.2) d3VolRatio = 3.5;
+    else if (upDownVolRatio >= 1.05) d3VolRatio = 1.5;
+
+    breakdown.push({
+      dim: 3,
+      name: '漲放量／跌縮量比率',
+      score: d3VolRatio,
+      max: 6,
+      detail: `近 20 根陽線均量 / 陰線均量 = ${upDownVolRatio.toFixed(2)}x（>1.5x 滿分）`
+    });
+
+    let d3Sos = 0;
+    let sosIdx = -1;
+    let sosDesc = '價格尚未帶量站回區間中軸或突破 Creek';
+
+    for (let i = Math.max(0, n - 8); i < n; i++) {
+      const k = klines[i];
+      const vRatio = k.volume / (volSma20[i] || curVolSma);
+      const isBull = k.close > k.open;
+      if (isBull && vRatio >= 1.3 && k.close >= trResistance * 0.995 && close >= trResistance * 0.985) {
+        d3Sos = 6;
+        sosIdx = i;
+        sosDesc = `偵測到放量突破 Creek（${vRatio.toFixed(1)}x 均量）並站穩上緣附近（SOS/LPS）`;
+        break;
+      } else if (isBull && vRatio >= 1.3 && k.close >= trMid && close >= trMid * 0.99) {
+        if (d3Sos < 4.5) {
+          d3Sos = 4.5;
+          sosIdx = i;
+          sosDesc = `帶量陽線（${vRatio.toFixed(1)}x 均量）強勢站回區間中軸（50% 水位）上方`;
+        }
+      }
+    }
+    if (d3Sos === 0 && close >= trMid) {
+      d3Sos = 2;
+      sosDesc = '現價位於區間中軸上方，量能仍待進一步放大確認';
+    }
+    if (d3Sos >= 4.5 && sosIdx >= 0) {
+      markers.sos = sosIdx;
+      if (d3Sos >= 6) {
+        signals.push({ text: 'SOS 突破', cls: 'bg-sky-500/20 text-sky-300 border-sky-500/40' });
+      }
+    }
+
+    breakdown.push({
+      dim: 3,
+      name: '強勢訊號 (SOS) 與中軸站穩',
+      score: d3Sos,
+      max: 6,
+      detail: sosDesc
+    });
+
+    const dim3 = d3Cvd + d3VolRatio + d3Sos;
+
+    // =======================================================================
+    // 維度四：威科夫相對強度法則（Relative Strength vs. BTC，滿分 15 分）
+    // =======================================================================
+    let d4Resilience = 4;
+    let d4Lead = 3.5;
+    let rsSpreadPct = 0;
+    let resilienceDesc = '基準標的（BTCUSDT）';
+    let leadDesc = '基準標的（BTCUSDT）';
+
+    if (btcContext && meta.symbol !== 'BTCUSDT') {
+      const btcMap = btcContext.byTime;
+      const downPairs = [];
+      for (let i = Math.max(1, n - 25); i < n; i++) {
+        const curT = klines[i].openTime;
+        const prevT = klines[i - 1].openTime;
+        const bCur = btcMap.get(curT);
+        const bPrev = btcMap.get(prevT);
+        if (bCur && bPrev && bPrev.close > 0) {
+          const bRet = (bCur.close - bPrev.close) / bPrev.close;
+          const cRet = (klines[i].close - klines[i - 1].close) / klines[i - 1].close;
+          if (bRet < -0.003) {
+            downPairs.push({ bRet, cRet });
+          }
+        }
+      }
+
+      if (downPairs.length > 0) {
+        const avgBtcDown = mean(downPairs.map(p => p.bRet));
+        const avgCoinOnDown = mean(downPairs.map(p => p.cRet));
+        const diff = avgCoinOnDown - avgBtcDown;
+        if (avgCoinOnDown > 0) {
+          d4Resilience = 8;
+        } else if (diff >= 0.006) {
+          d4Resilience = 6.5;
+        } else if (diff >= 0.002) {
+          d4Resilience = 4.5;
+        } else if (diff >= -0.002) {
+          d4Resilience = 2.5;
+        } else {
+          d4Resilience = 0;
+        }
+        resilienceDesc = `BTC 近 ${downPairs.length} 根下跌棒均跌 ${(avgBtcDown * 100).toFixed(2)}%，本幣平均 ${fmtPct(avgCoinOnDown * 100)}`;
+      } else {
+        d4Resilience = 4;
+        resilienceDesc = '近期 BTC 未出現顯著下跌棒，抗跌給予中性分';
+      }
+
+      const lookback = Math.min(15, n - 1);
+      const startT = klines[n - 1 - lookback].openTime;
+      const endT = klines[lastIdx].openTime;
+      const bStart = btcMap.get(startT);
+      const bEnd = btcMap.get(endT);
+      const coinRet15 = (klines[lastIdx].close - klines[n - 1 - lookback].close) / klines[n - 1 - lookback].close;
+      const btcRet15 = (bStart && bEnd && bStart.close > 0) ? (bEnd.close - bStart.close) / bStart.close : 0;
+      rsSpreadPct = (coinRet15 - btcRet15) * 100;
+
+      const ema20Prev = ema20[Math.max(0, lastIdx - 4)] || curEma20;
+      const ema20Rising = curEma20 >= ema20Prev * 0.998;
+      const aboveEma20 = close >= curEma20;
+      const aboveEma50 = close >= curEma50;
+
+      d4Lead = 0;
+      if (rsSpreadPct > 4) d4Lead += 4;
+      else if (rsSpreadPct > 1.5) d4Lead += 3;
+      else if (rsSpreadPct > 0) d4Lead += 2;
+
+      if (aboveEma20 && ema20Rising) d4Lead += 2;
+      else if (aboveEma20) d4Lead += 1;
+      if (aboveEma50) d4Lead += 1;
+      d4Lead = Math.min(7, d4Lead);
+
+      leadDesc = `近 ${lookback} 根相對 BTC 超額報酬 ${fmtPct(rsSpreadPct)}，${aboveEma20 ? '已站上' : '低於'} EMA20${ema20Rising ? '（均線走平翻揚）' : ''}`;
+
+      if (d4Resilience + d4Lead >= 11) {
+        signals.push({ text: '強於BTC', cls: 'bg-amber-500/20 text-amber-300 border-amber-500/40' });
+      }
+    }
+
+    breakdown.push({
+      dim: 4,
+      name: '相對 BTC 抗跌性',
+      score: d4Resilience,
+      max: 8,
+      detail: resilienceDesc
+    });
+    breakdown.push({
+      dim: 4,
+      name: '相對 BTC 領漲與均線結構',
+      score: d4Lead,
+      max: 7,
+      detail: leadDesc
+    });
+
+    const dim4 = d4Resilience + d4Lead;
+
+    // =======================================================================
+    // 維度五：衍生品籌碼健康度（滿分 15 分）
+    // =======================================================================
+    let d5Funding = 5;
+    let fundingDesc = '現貨交易對無資金費率（給予中性 5 分）';
+    if (Number.isFinite(fundingRate)) {
+      const frPct = fundingRate * 100;
+      if (frPct >= -0.05 && frPct < 0) {
+        d5Funding = 10;
+        fundingDesc = `資金費率 ${fmtPct(frPct, 4)}，處於理想負費率區間（具空頭燃料與軋空潛力）`;
+      } else if (frPct < -0.05) {
+        d5Funding = 8.5;
+        fundingDesc = `資金費率 ${fmtPct(frPct, 4)}，空頭情緒極度擁擠（具強烈軋空動能）`;
+      } else if (frPct >= 0 && frPct <= 0.01) {
+        d5Funding = 8;
+        fundingDesc = `資金費率 ${fmtPct(frPct, 4)}，多空籌碼健康中性`;
+      } else if (frPct > 0.01 && frPct <= 0.02) {
+        d5Funding = 4;
+        fundingDesc = `資金費率 ${fmtPct(frPct, 4)}，多頭槓桿略微升溫`;
+      } else if (frPct > 0.02 && frPct <= 0.03) {
+        d5Funding = 2;
+        fundingDesc = `資金費率 ${fmtPct(frPct, 4)}，多頭偏擁擠`;
+      } else {
+        d5Funding = 0;
+        fundingDesc = `資金費率 ${fmtPct(frPct, 4)} 過高（>0.03%），多頭過度擁擠不予加分`;
+      }
+      if (frPct < 0) {
+        signals.push({ text: '負費率軋空潛力', cls: 'bg-purple-500/20 text-purple-300 border-purple-500/40' });
+      }
+    }
+
+    breakdown.push({
+      dim: 5,
+      name: '資金費率籌碼健康度',
+      score: d5Funding,
+      max: 10,
+      detail: fundingDesc
+    });
+
+    let d5Sc = 0;
+    let scIdx = -1;
+    let scDesc = '前期底部未出現 2.5 倍以上均量的恐慌賣出高潮（SC）';
+    const low120 = Math.min(...klines.map(k => k.low));
+    const range120 = Math.max(1e-9, high120 - low120);
+
+    const scStart = Math.max(20, n - 80);
+    const scEnd = Math.max(scStart + 1, n - 8);
+    let maxScVolRatio = 0;
+    for (let i = scStart; i < scEnd; i++) {
+      const k = klines[i];
+      const vRatio = k.volume / (volSma20[i] || curVolSma);
+      const inBottomZone = (k.low - low120) / range120 <= 0.38;
+      if (inBottomZone && vRatio >= 2.0 && vRatio > maxScVolRatio) {
+        maxScVolRatio = vRatio;
+        scIdx = i;
+      }
+    }
+    if (maxScVolRatio >= 2.5) {
+      d5Sc = 5;
+      markers.sc = scIdx;
+      scDesc = `底部曾出現 ${maxScVolRatio.toFixed(1)} 倍均量恐慌賣出高潮（SC），浮籌已充分清洗`;
+    } else if (maxScVolRatio >= 2.0) {
+      d5Sc = 3;
+      markers.sc = scIdx;
+      scDesc = `底部曾出現 ${maxScVolRatio.toFixed(1)} 倍均量放量止跌換手`;
+    }
+
+    breakdown.push({
+      dim: 5,
+      name: '底部賣出高潮 (SC) 出清',
+      score: d5Sc,
+      max: 5,
+      detail: scDesc
+    });
+
+    const dim5 = d5Funding + d5Sc;
+
+    // =======================================================================
+    // 一票否決與防「再派發（Redistribution）」扣分機制（最高扣 35 分）
+    // =======================================================================
+    let rawPenalty = 0;
+    const penalties = [];
+    let warningBreakdown = false;
+    let warningMarkdown = false;
+    let warningOverextended = false;
+
+    const breakRef = springLow ? Math.min(trSupport, springLow) : trSupport;
+    const last3 = klines.slice(-3);
+    const hadVolBreak = last3.some((k, idx) => {
+      const vr = k.volume / (volSma20[n - 3 + idx] || curVolSma);
+      return k.close < breakRef * 0.99 && vr >= 1.1;
+    });
+    if ((hadVolBreak && close < trSupport * 0.992) || close < breakRef * 0.975) {
+      warningBreakdown = true;
+      rawPenalty += 25;
+      penalties.push({
+        name: '⚠️ 跌破支撐／疑為再派發',
+        points: -25,
+        detail: `近 3 根收盤放量跌破區間下緣（${fmtPrice(breakRef)}）且未能收回`
+      });
+      signals.push({ text: '⚠️ 跌破支撐／疑為再派發', cls: 'bg-rose-500/20 text-rose-300 border-rose-500/50 font-semibold' });
+    }
+
+    const ema20SlopeDown = ema20[lastIdx - 5] && curEma20 < ema20[lastIdx - 5] * 0.992;
+    const ema50SlopeDown = ema50[lastIdx - 8] && curEma50 < ema50[lastIdx - 8] * 0.995;
+    const bearishStack = close < curEma20 * 0.988 && curEma20 < curEma50 * 0.988 && ema20SlopeDown && ema50SlopeDown;
+    const prev7High = Math.max(...klines.slice(-15, -7).map(k => k.high));
+    const recent7High = Math.max(...klines.slice(-7).map(k => k.high));
+    const prev7Low = Math.min(...klines.slice(-15, -7).map(k => k.low));
+    const recent7Low = Math.min(...klines.slice(-7).map(k => k.low));
+    const lowerStructure = recent7High < prev7High && recent7Low < prev7Low;
+
+    if (bearishStack && lowerStructure) {
+      warningMarkdown = true;
+      rawPenalty += 15;
+      penalties.push({
+        name: '⚠️ 主跌段空頭排列 (Markdown)',
+        points: -15,
+        detail: '均線陡峭空頭發散且近 15 根持續創出更低高點與更低低點，禁止盲目接刀'
+      });
+      if (!warningBreakdown) {
+        signals.push({ text: '⚠️ 主跌段空頭', cls: 'bg-rose-500/20 text-rose-300 border-rose-500/40' });
+      }
+    }
+
+    if (close > trResistance * 1.15 && curRsi > 78) {
+      warningOverextended = true;
+      rawPenalty += 15;
+      penalties.push({
+        name: '⚠️ 已脫離最佳吸籌進場區，勿追高',
+        points: -15,
+        detail: `現價高於 Creek 上緣 +${(((close - trResistance) / trResistance) * 100).toFixed(1)}% 且 RSI(14) = ${curRsi.toFixed(1)} 嚴重過熱`
+      });
+      signals.push({ text: '⚠️ 勿追高', cls: 'bg-orange-500/20 text-orange-300 border-orange-500/40' });
+    }
+
+    const totalPenalty = Math.min(35, rawPenalty);
+    const rawScore = dim1 + dim2 + dim3 + dim4 + dim5;
+    const finalScore = Math.max(0, Math.min(100, Math.round(rawScore - totalPenalty)));
+
+    // =======================================================================
+    // 威科夫階段自動判定
+    // =======================================================================
+    let phaseKey = 'PHASE_A';
+    if (warningBreakdown || (warningMarkdown && finalScore < 48)) {
+      phaseKey = 'MARKDOWN';
+    } else if ((d3Sos >= 5.5 && close >= trResistance * 0.985 && !warningOverextended) || (close > trResistance * 1.005 && dim3 >= 11 && !warningOverextended)) {
+      phaseKey = 'PHASE_D';
+    } else if (d2Spring >= 10 || (d2Test >= 7.5 && close >= trSupport * 0.99 && close <= trMid * 1.08)) {
+      phaseKey = 'PHASE_C';
+    } else if (dim1 >= 13 && close >= trSupport * 0.98 && close <= trResistance * 1.03) {
+      phaseKey = 'PHASE_B';
+    } else {
+      phaseKey = 'PHASE_A';
+    }
+
+    // =======================================================================
+    // 自動計算交易計畫（支撐、Creek、SL、TP1、TP2、盈虧比 R:R）
+    // =======================================================================
+    const slAnchor = springLow ? Math.min(trSupport, springLow) : trSupport;
+    const sl = Math.max(close * 0.1, slAnchor - 1.0 * curAtr);
+    const tp1 = close >= trResistance * 0.99 ? trResistance + 0.5 * trHeight : trResistance;
+    const tp2 = trResistance + 1.0 * trHeight;
+    const risk = close - sl;
+    const reward = tp2 - close;
+    const rr = (risk > 0 && reward > 0) ? (reward / risk) : 0;
+
+    let entryAdvice = '';
+    if (phaseKey === 'PHASE_D') {
+      entryAdvice = `右側突破啟動：建議於 Creek 回踩 LPS 區（${fmtPrice(trResistance * 0.985)} – ${fmtPrice(trResistance * 1.02)}）分批承接`;
+    } else if (phaseKey === 'PHASE_C') {
+      entryAdvice = `彈簧測試區間：建議於支撐區至現價（${fmtPrice(trSupport)} – ${fmtPrice(close)}）分批布局，嚴守止損`;
+    } else if (phaseKey === 'PHASE_B') {
+      entryAdvice = `箱體築底觀察：可等待回踩區間下緣（${fmtPrice(trSupport)} – ${fmtPrice(trSupport + trHeight * 0.25)}）或出現 Spring / SOS 訊號`;
+    } else if (phaseKey === 'PHASE_A') {
+      entryAdvice = `初步止跌階段：等待二次測試（ST）確認 ${fmtPrice(trSupport)} 支撐有效後再行評估`;
+    } else {
+      entryAdvice = `⚠️ 結構遭破壞或處於主跌段空頭排列，請避開做多、切勿左側盲目接刀`;
+    }
+
+    return {
+      symbol: meta.symbol,
+      baseAsset: meta.baseAsset,
+      marketType: meta.marketType,
+      price: close,
+      change24h: meta.change24h,
+      quoteVolume: meta.quoteVolume,
+      fundingRate: Number.isFinite(fundingRate) ? fundingRate : null,
+      score: finalScore,
+      rawScore: Math.round(rawScore * 10) / 10,
+      totalPenalty,
+      dims: {
+        d1: { score: Math.round(dim1 * 10) / 10, max: 25, label: '維度一：前置回撤與箱體築底 (Phase A–B)' },
+        d2: { score: Math.round(dim2 * 10) / 10, max: 25, label: '維度二：Spring 破底翻與縮量測試 (Phase C)' },
+        d3: { score: Math.round(dim3 * 10) / 10, max: 20, label: '維度三：努力與結果・量價與 CVD 吸收' },
+        d4: { score: Math.round(dim4 * 10) / 10, max: 15, label: '維度四：相對 BTC 強度法則 (RS)' },
+        d5: { score: Math.round(dim5 * 10) / 10, max: 15, label: '維度五：衍生品資金費率與 SC 出清' }
+      },
+      breakdown,
+      penalties,
+      signals,
+      phaseKey,
+      hasSpring: d2Spring >= 10,
+      hasWarning: warningBreakdown || warningMarkdown || warningOverextended,
+      rsSpread: rsSpreadPct,
+      rsi14: curRsi,
+      atr14: curAtr,
+      plan: {
+        support: trSupport,
+        creek: trResistance,
+        mid: trMid,
+        sl,
+        tp1,
+        tp2,
+        rr,
+        entryAdvice
+      },
+      markers,
+      klines,
+      ema20,
+      ema50,
+      oi: null
+    };
+  }
+
+  // =========================================================================
+  // 6. 兩階段幣安即時掃描引擎（防限流佇列 + 第二階段 OI 補強）
+  // =========================================================================
+  async function buildUniverse(topN, signal) {
+    setStatus('正在拉取幣安永續合約交易對清單與 24H 行情...', 3);
+    setApiHealth('拉取母體中...', 'idle');
+
+    const [fInfo, fTickers, fPremium] = await Promise.all([
+      fetchJsonSafe(`${FAPI_BASE}/fapi/v1/exchangeInfo`, signal),
+      fetchJsonSafe(`${FAPI_BASE}/fapi/v1/ticker/24hr`, signal),
+      fetchJsonSafe(`${FAPI_BASE}/fapi/v1/premiumIndex`, signal)
+    ]);
+
+    state.fundingMap.clear();
+    if (Array.isArray(fPremium)) {
+      for (const p of fPremium) {
+        state.fundingMap.set(p.symbol, {
+          rate: parseFloat(p.lastFundingRate),
+          markPrice: parseFloat(p.markPrice)
+        });
+      }
+    }
+
+    const validFutures = new Map();
+    for (const s of fInfo.symbols || []) {
+      if (
+        s.status === 'TRADING' &&
+        s.quoteAsset === 'USDT' &&
+        s.contractType === 'PERPETUAL' &&
+        !STABLECOINS.has(s.baseAsset)
+      ) {
+        validFutures.set(s.symbol, s.baseAsset);
+      }
+    }
+
+    const universe = [];
+    const seen = new Set();
+    for (const t of fTickers || []) {
+      if (!validFutures.has(t.symbol)) continue;
+      const qv = parseFloat(t.quoteVolume);
+      if (!Number.isFinite(qv) || qv <= 0) continue;
+      seen.add(t.symbol);
+      universe.push({
+        symbol: t.symbol,
+        baseAsset: validFutures.get(t.symbol),
+        marketType: 'PERP',
+        price: parseFloat(t.lastPrice),
+        change24h: parseFloat(t.priceChangePercent),
+        quoteVolume: qv
+      });
+    }
+
+    universe.sort((a, b) => b.quoteVolume - a.quoteVolume);
+
+    if (universe.length < topN) {
+      setStatus(`永續合約共 ${universe.length} 檔，自動回退現貨 API 補足至 Top ${topN}...`, 6);
+      try {
+        const [sInfo, sTickers] = await Promise.all([
+          fetchJsonSafe(`${SAPI_BASE}/api/v3/exchangeInfo`, signal),
+          fetchJsonSafe(`${SAPI_BASE}/api/v3/ticker/24hr`, signal)
+        ]);
+        const validSpot = new Map();
+        for (const s of sInfo.symbols || []) {
+          if (
+            s.status === 'TRADING' &&
+            s.quoteAsset === 'USDT' &&
+            s.isSpotTradingAllowed &&
+            !STABLECOINS.has(s.baseAsset) &&
+            !/(UP|DOWN|BULL|BEAR)$/.test(s.baseAsset)
+          ) {
+            validSpot.set(s.symbol, s.baseAsset);
+          }
+        }
+        const spotExtras = [];
+        for (const t of sTickers || []) {
+          if (seen.has(t.symbol) || !validSpot.has(t.symbol)) continue;
+          const qv = parseFloat(t.quoteVolume);
+          if (!Number.isFinite(qv) || qv <= 0) continue;
+          spotExtras.push({
+            symbol: t.symbol,
+            baseAsset: validSpot.get(t.symbol),
+            marketType: 'SPOT',
+            price: parseFloat(t.lastPrice),
+            change24h: parseFloat(t.priceChangePercent),
+            quoteVolume: qv
+          });
+        }
+        spotExtras.sort((a, b) => b.quoteVolume - a.quoteVolume);
+        for (const extra of spotExtras) {
+          if (universe.length >= topN) break;
+          universe.push(extra);
+        }
+      } catch (e) {
+        if (e.name === 'AbortError') throw e;
+        console.warn('現貨補充失敗，僅使用永續合約清單:', e);
+      }
+    }
+
+    return universe.slice(0, topN);
+  }
+
+  async function fetchSymbolKlines(meta, interval, signal) {
+    const baseUrl = meta.marketType === 'PERP'
+      ? `${FAPI_BASE}/fapi/v1/klines`
+      : `${SAPI_BASE}/api/v3/klines`;
+    try {
+      const raw = await fetchJsonSafe(`${baseUrl}?symbol=${meta.symbol}&interval=${interval}&limit=120`, signal, 2);
+      return parseKlines(raw);
+    } catch (err) {
+      if (err.name === 'AbortError') throw err;
+      if (meta.marketType === 'PERP') {
+        const rawSpot = await fetchJsonSafe(`${SAPI_BASE}/api/v3/klines?symbol=${meta.symbol}&interval=${interval}&limit=120`, signal, 1);
+        return parseKlines(rawSpot);
+      }
+      throw err;
+    }
+  }
+
+  async function fetchOpenInterestDetail(symbol, timeframe, signal) {
+    const oiPeriod = timeframe === '1d' ? '1d' : (timeframe === '1h' ? '1h' : '4h');
+    const info = { currentOi: null, oiChange24hPct: null, oiValueUsd: null };
+    try {
+      const cur = await fetchJsonSafe(`${FAPI_BASE}/fapi/v1/openInterest?symbol=${symbol}`, signal, 1);
+      if (cur && cur.openInterest) {
+        info.currentOi = parseFloat(cur.openInterest);
+      }
+    } catch (e) {
+      if (e.name === 'AbortError') throw e;
+    }
+
+    try {
+      const limit = oiPeriod === '1h' ? 24 : (oiPeriod === '4h' ? 7 : 3);
+      const hist = await fetchJsonSafe(`${FAPI_BASE}/futures/data/openInterestHist?symbol=${symbol}&period=${oiPeriod}&limit=${limit}`, signal, 1);
+      if (Array.isArray(hist) && hist.length >= 2) {
+        const firstVal = parseFloat(hist[0].sumOpenInterestValue);
+        const lastVal = parseFloat(hist[hist.length - 1].sumOpenInterestValue);
+        if (Number.isFinite(lastVal)) info.oiValueUsd = lastVal;
+        if (Number.isFinite(firstVal) && firstVal > 0 && Number.isFinite(lastVal)) {
+          info.oiChange24hPct = ((lastVal - firstVal) / firstVal) * 100;
+        }
+      }
+    } catch (e) {
+      if (e.name === 'AbortError') throw e;
+    }
+    return info;
+  }
+
+  function setStatus(text, pct) {
+    el.statusText.textContent = text;
+    if (typeof pct === 'number') {
+      el.progressBar.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+    }
+  }
+
+  function stopScan(userTriggered = true) {
+    if (state.abortController) {
+      state.abortController.abort();
+      state.abortController = null;
+    }
+    state.scanning = false;
+    clearInterval(state.timerInterval);
+    el.btnStopScan.disabled = true;
+    el.btnStartScan.disabled = false;
+    el.statusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+    if (userTriggered) {
+      setStatus(`已手動停止掃描（保留已完成 ${state.results.length} 檔結果）`);
+      setApiHealth('已暫停', 'warn');
+    }
+  }
+
+  async function startScan() {
+    if (state.scanning) stopScan(false);
+
+    const sessionId = ++state.sessionId;
+    const ac = new AbortController();
+    state.abortController = ac;
+    state.scanning = true;
+    state.results = [];
+    state.resultMap.clear();
+    state.startTime = performance.now();
+
+    el.btnStartScan.disabled = true;
+    el.btnStopScan.disabled = false;
+    el.statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 pulse-dot';
+    el.progressCount.textContent = `0 / ${state.topN}`;
+    el.tableBody.innerHTML = `<tr><td colspan="9" class="py-14 text-center text-slate-400">正在連線幣安 API 並建立前 ${state.topN} 大交易對母體...</td></tr>`;
+
+    clearInterval(state.timerInterval);
+    state.timerInterval = setInterval(() => {
+      const sec = (performance.now() - state.startTime) / 1000;
+      el.scanTimer.textContent = `${sec.toFixed(1)}s`;
+    }, 200);
+
+    try {
+      const universe = await buildUniverse(state.topN, ac.signal);
+      if (sessionId !== state.sessionId) return;
+
+      const totalCount = universe.length;
+      el.progressCount.textContent = `0 / ${totalCount}`;
+
+      setStatus('優先拉取 BTCUSDT K 線與大盤威科夫基準...', 8);
+      let btcMeta = universe.find(u => u.symbol === 'BTCUSDT');
+      if (!btcMeta) {
+        btcMeta = { symbol: 'BTCUSDT', baseAsset: 'BTC', marketType: 'PERP', price: 0, change24h: 0, quoteVolume: 0 };
+      }
+      const btcKlines = await fetchSymbolKlines(btcMeta, state.timeframe, ac.signal);
+      const btcByTime = new Map();
+      for (const k of btcKlines) btcByTime.set(k.openTime, k);
+      state.btcContext = { klines: btcKlines, byTime: btcByTime };
+
+      const btcFunding = state.fundingMap.get('BTCUSDT')?.rate ?? null;
+      const btcEval = evaluateWyckoff(btcMeta, btcKlines, null, btcFunding);
+      if (btcEval) {
+        updateBtcBanner(btcEval);
+      }
+
+      const BATCH_SIZE = 7;
+      const BATCH_DELAY_MS = 200;
+      let done = 0;
+      let failed = 0;
+
+      setApiHealth('Phase 1 正常運行', 'ok');
+
+      for (let i = 0; i < totalCount; i += BATCH_SIZE) {
+        if (sessionId !== state.sessionId || ac.signal.aborted) return;
+
+        const batch = universe.slice(i, i + BATCH_SIZE);
+        const batchPromises = batch.map(async (meta) => {
+          try {
+            let klines;
+            if (meta.symbol === 'BTCUSDT') {
+              klines = btcKlines;
+            } else {
+              klines = await fetchSymbolKlines(meta, state.timeframe, ac.signal);
+            }
+            const fr = meta.marketType === 'PERP' ? (state.fundingMap.get(meta.symbol)?.rate ?? null) : null;
+            return evaluateWyckoff(meta, klines, state.btcContext, fr);
+          } catch (err) {
+            if (err.name === 'AbortError') throw err;
+            failed++;
+            return null;
+          }
+        });
+
+        const settled = await Promise.all(batchPromises);
+        for (const res of settled) {
+          if (res) {
+            state.results.push(res);
+            state.resultMap.set(res.symbol, res);
+          }
+        }
+
+        done = Math.min(totalCount, i + batch.length);
+        const pct = 10 + (done / totalCount) * 82;
+        el.progressCount.textContent = `${done} / ${totalCount}`;
+        setStatus(`第一階段掃描中（${state.timeframe.toUpperCase()}）：已完成 ${done} / ${totalCount} 檔${failed > 0 ? `（略過 ${failed}）` : ''}`, pct);
+
+        updateStatsAndTable();
+
+        if (i + BATCH_SIZE < totalCount) {
+          await sleep(BATCH_DELAY_MS, ac.signal);
+        }
+      }
+
+      const top30Perps = [...state.results]
+        .filter(r => r.marketType === 'PERP')
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 30);
+
+      setApiHealth('Phase 2 補強 OI', 'ok');
+      const OI_BATCH = 5;
+      for (let i = 0; i < top30Perps.length; i += OI_BATCH) {
+        if (sessionId !== state.sessionId || ac.signal.aborted) return;
+        const slice = top30Perps.slice(i, i + OI_BATCH);
+        await Promise.all(slice.map(async (item) => {
+          const oi = await fetchOpenInterestDetail(item.symbol, state.timeframe, ac.signal);
+          item.oi = oi;
+          if (state.selectedSymbol === item.symbol) renderOiText(item);
+        }));
+        const pct = 92 + (Math.min(top30Perps.length, i + OI_BATCH) / Math.max(1, top30Perps.length)) * 8;
+        setStatus(`第二階段深度補強：已更新前 ${Math.min(top30Perps.length, i + OI_BATCH)} / ${top30Perps.length} 名未平倉量 (OI)`, pct);
+        if (i + OI_BATCH < top30Perps.length) {
+          await sleep(180, ac.signal);
+        }
+      }
+
+      state.scanning = false;
+      clearInterval(state.timerInterval);
+      el.btnStartScan.disabled = false;
+      el.btnStopScan.disabled = true;
+      el.statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+      const elapsed = ((performance.now() - state.startTime) / 1000).toFixed(1);
+      el.scanTimer.textContent = `${elapsed}s`;
+      setStatus(`掃描完成！共分析 ${state.results.length} 檔（週期 ${state.timeframe.toUpperCase()}・耗時 ${elapsed}s）`, 100);
+      setApiHealth('API 正常', 'ok');
+      updateStatsAndTable();
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      console.error(err);
+      state.scanning = false;
+      clearInterval(state.timerInterval);
+      el.btnStartScan.disabled = false;
+      el.btnStopScan.disabled = true;
+      el.statusDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+      setStatus(`掃描發生錯誤：${err.message}（請檢查網路連線或稍後重試）`);
+      setApiHealth('連線異常', 'err');
+      showToast(`API 連線異常：${err.message}`, true);
+    }
+  }
+
+  // =========================================================================
+  // 7. UI 渲染（BTC 基準列、統計卡、篩選排序表格、CSV 匯出）
+  // =========================================================================
+  function updateBtcBanner(btc) {
+    el.btcPrice.textContent = `$${fmtPrice(btc.price)}`;
+    const isUp = btc.change24h >= 0;
+    el.btcChange.textContent = fmtPct(btc.change24h);
+    el.btcChange.className = `font-mono px-1.5 py-0.5 rounded font-semibold ${
+      isUp ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'
+    }`;
+    const pm = PHASE_META[btc.phaseKey];
+    el.btcPhase.textContent = `${pm.short}（${btc.score}分）`;
+    el.btcPhase.className = `px-2 py-0.5 rounded text-[11px] font-medium ${pm.cls}`;
+    if (btc.fundingRate !== null) {
+      const frPct = btc.fundingRate * 100;
+      el.btcFunding.textContent = fmtPct(frPct, 4);
+      el.btcFunding.className = `font-mono font-semibold ${frPct < 0 ? 'text-emerald-400' : (frPct > 0.03 ? 'text-rose-400' : 'text-slate-200')}`;
+    } else {
+      el.btcFunding.textContent = '--';
+    }
+  }
+
+  function getScoreVisual(score) {
+    if (score >= 80) return { text: 'text-amber-300', bar: 'from-amber-400 to-emerald-400', badge: 'text-amber-300' };
+    if (score >= 65) return { text: 'text-emerald-400', bar: 'from-emerald-500 to-teal-400', badge: 'text-emerald-400' };
+    if (score >= 45) return { text: 'text-slate-200', bar: 'from-slate-500 to-sky-400', badge: 'text-slate-300' };
+    return { text: 'text-rose-400', bar: 'from-rose-600 to-rose-400', badge: 'text-rose-400' };
+  }
+
+  function getFilteredSortedResults() {
+    const f = state.filters;
+    const q = f.search.trim().toUpperCase();
+
+    const filtered = state.results.filter(r => {
+      if (q && !r.symbol.includes(q) && !r.baseAsset.includes(q)) return false;
+      if (r.score < f.minScore) return false;
+      if (f.phase !== 'ALL' && r.phaseKey !== f.phase) return false;
+      if (f.negFunding && (r.fundingRate === null || r.fundingRate >= 0)) return false;
+      if (f.springOnly && !r.hasSpring) return false;
+      return true;
+    });
+
+    const dir = state.sortDir === 'asc' ? 1 : -1;
+    filtered.sort((a, b) => {
+      const k = state.sortKey;
+      if (k === 'symbol') return a.symbol.localeCompare(b.symbol) * dir;
+      if (k === 'rr') return ((a.plan.rr || 0) - (b.plan.rr || 0)) * dir;
+      if (k === 'fundingRate') {
+        const av = a.fundingRate === null ? 999 : a.fundingRate;
+        const bv = b.fundingRate === null ? 999 : b.fundingRate;
+        return (av - bv) * dir;
+      }
+      const diff = (a[k] - b[k]) * dir;
+      if (diff !== 0) return diff;
+      return b.score - a.score;
+    });
+
+    return filtered;
+  }
+
+  function updateStatsAndTable() {
+    let gold = 0, phaseC = 0, phaseD = 0, warn = 0;
+    for (const r of state.results) {
+      if (r.score >= 80) gold++;
+      if (r.phaseKey === 'PHASE_C') phaseC++;
+      if (r.phaseKey === 'PHASE_D') phaseD++;
+      if (r.phaseKey === 'MARKDOWN' || r.hasWarning) warn++;
+    }
+    el.statGold.textContent = gold;
+    el.statPhaseC.textContent = phaseC;
+    el.statPhaseD.textContent = phaseD;
+    el.statWarn.textContent = warn;
+
+    const list = getFilteredSortedResults();
+    el.filteredCount.textContent = `顯示 ${list.length} / ${state.results.length} 檔`;
+
+    if (list.length === 0) {
+      el.tableBody.innerHTML = `
+        <tr>
+          <td colspan="9" class="py-12 text-center text-slate-400">
+            ${state.results.length === 0 ? '正在接收即時 K 線數據並計算威科夫模型...' : '目前篩選條件下無符合標的，請調整分數或條件。'}
+          </td>
+        </tr>`;
+      return;
+    }
+
+    const htmlRows = list.map((r, idx) => {
+      const sv = getScoreVisual(r.score);
+      const pm = PHASE_META[r.phaseKey];
+      const isUp = r.change24h >= 0;
+      const frText = r.fundingRate !== null ? fmtPct(r.fundingRate * 100, 4) : '現貨';
+      const frCls = r.fundingRate === null
+        ? 'text-slate-500'
+        : (r.fundingRate < 0 ? 'text-emerald-400 font-semibold' : (r.fundingRate > 0.0003 ? 'text-rose-400 font-semibold' : 'text-slate-300'));
+      const rsCls = r.rsSpread > 0 ? 'text-emerald-400' : (r.rsSpread < -2 ? 'text-rose-400' : 'text-slate-400');
+      const rrText = r.plan.rr > 0 ? `${r.plan.rr.toFixed(2)} R` : '--';
+      const rrCls = r.plan.rr >= 2.5 ? 'text-amber-300 font-bold' : (r.plan.rr >= 1.5 ? 'text-emerald-400 font-semibold' : 'text-slate-400');
+
+      const sigBadges = r.signals.slice(0, 4).map(s =>
+        `<span class="inline-block px-1.5 py-0.5 rounded text-[10px] border ${s.cls} whitespace-nowrap">${s.text}</span>`
+      ).join(' ');
+
+      const rankBadge = idx < 3
+        ? `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full font-mono font-bold text-[11px] ${
+            idx === 0 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+              : idx === 1 ? 'bg-slate-400/20 text-slate-200 border border-slate-400/40'
+              : 'bg-orange-500/20 text-orange-300 border border-orange-500/40'
+          }">${idx + 1}</span>`
+        : `<span class="font-mono text-slate-500">${idx + 1}</span>`;
+
+      return `
+        <tr data-symbol="${r.symbol}" class="hover:bg-terminal-hover/80 cursor-pointer transition-colors group">
+          <td class="py-2.5 px-3 text-center">${rankBadge}</td>
+          <td class="py-2.5 px-3">
+            <div class="flex items-center gap-2">
+              <span class="font-mono font-bold text-slate-100 group-hover:text-emerald-300 transition">${r.baseAsset}</span>
+              <span class="text-[10px] font-mono text-slate-500">/USDT</span>
+              <span class="px-1 py-0.2 rounded text-[9px] font-mono ${r.marketType === 'PERP' ? 'bg-sky-500/10 text-sky-400' : 'bg-slate-700/60 text-slate-400'}">${r.marketType}</span>
+            </div>
+            <div class="text-[10px] font-mono text-slate-500 mt-0.5">24H額 ${fmtCompactUsd(r.quoteVolume)}</div>
+          </td>
+          <td class="py-2.5 px-3 text-right font-mono">
+            <div class="text-slate-100 font-medium">$${fmtPrice(r.price)}</div>
+            <div class="text-[11px] ${isUp ? 'text-emerald-400' : 'text-rose-400'}">${fmtPct(r.change24h)}</div>
+          </td>
+          <td class="py-2.5 px-3">
+            <div class="flex items-center gap-2.5">
+              <span class="font-mono text-sm font-bold w-7 text-right ${sv.text}">${r.score}</span>
+              <div class="flex-1 h-2 rounded-full bg-terminal-bg border border-terminal-border overflow-hidden">
+                <div class="h-full rounded-full bg-gradient-to-r ${sv.bar}" style="width: ${r.score}%"></div>
+              </div>
+            </div>
+          </td>
+          <td class="py-2.5 px-3">
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-medium whitespace-nowrap ${pm.cls}">${pm.label}</span>
+          </td>
+          <td class="py-2.5 px-3">
+            <div class="flex flex-wrap gap-1 max-w-[260px]">${sigBadges || '<span class="text-slate-600">--</span>'}</div>
+          </td>
+          <td class="py-2.5 px-3 text-right font-mono ${rsCls}">${fmtPct(r.rsSpread)}</td>
+          <td class="py-2.5 px-3 text-right font-mono ${frCls}">${frText}</td>
+          <td class="py-2.5 px-3 text-right font-mono ${rrCls}">${rrText}</td>
+        </tr>`;
+    }).join('');
+
+    el.tableBody.innerHTML = htmlRows;
+  }
+
+  function exportCsv() {
+    const list = getFilteredSortedResults();
+    if (!list.length) {
+      showToast('目前無可匯出的掃描數據', true);
+      return;
+    }
+    const headers = [
+      '排名', '幣種', '市場類型', '時間週期', '現價(USDT)', '24H漲跌幅(%)', '24H成交額(USDT)',
+      '威科夫總分', '威科夫階段', '維度一(25)', '維度二(25)', '維度三(20)', '維度四(15)', '維度五(15)', '扣分',
+      '相對BTC強度(%)', '資金費率(%)', '區間支撐', 'Creek阻力', '失效止損SL', '第一目標TP1', '第二目標TP2', '預估盈虧比RR', '訊號標籤'
+    ];
+    const rows = list.map((r, i) => [
+      i + 1,
+      r.symbol,
+      r.marketType,
+      state.timeframe.toUpperCase(),
+      r.price,
+      r.change24h.toFixed(2),
+      Math.round(r.quoteVolume),
+      r.score,
+      PHASE_META[r.phaseKey].label,
+      r.dims.d1.score,
+      r.dims.d2.score,
+      r.dims.d3.score,
+      r.dims.d4.score,
+      r.dims.d5.score,
+      -r.totalPenalty,
+      r.rsSpread.toFixed(2),
+      r.fundingRate !== null ? (r.fundingRate * 100).toFixed(4) : 'N/A',
+      r.plan.support,
+      r.plan.creek,
+      r.plan.sl,
+      r.plan.tp1,
+      r.plan.tp2,
+      r.plan.rr.toFixed(2),
+      r.signals.map(s => s.text).join(' | ')
+    ]);
+
+    const csvContent = '\uFEFF' + [headers, ...rows]
+      .map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const ts = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+    a.href = url;
+    a.download = `wyckoff_scan_${state.timeframe}_top${state.topN}_${ts}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast(`已匯出 ${list.length} 筆威科夫評分報表 CSV`);
+  }
+
+  // =========================================================================
+  // 8. 右側深度診斷抽屜 & TradingView Lightweight Charts 繪圖
+  // =========================================================================
+  function destroyCharts() {
+    if (state.charts.resizeObserver) {
+      state.charts.resizeObserver.disconnect();
+      state.charts.resizeObserver = null;
+    }
+    if (state.charts.main) {
+      state.charts.main.remove();
+      state.charts.main = null;
+    }
+    if (state.charts.cvd) {
+      state.charts.cvd.remove();
+      state.charts.cvd = null;
+    }
+    el.mainChartContainer.innerHTML = '';
+    el.cvdChartContainer.innerHTML = '';
+  }
+
+  function renderOiText(item) {
+    if (item.marketType !== 'PERP') {
+      el.detailOI.textContent = '持倉量(OI)：現貨不適用';
+      return;
+    }
+    if (!item.oi) {
+      el.detailOI.textContent = '持倉量(OI)：即時查詢中...';
+      return;
+    }
+    const oiUsd = item.oi.oiValueUsd ?? (item.oi.currentOi ? item.oi.currentOi * item.price : null);
+    const chg = item.oi.oiChange24hPct;
+    const chgStr = Number.isFinite(chg) ? ` (${fmtPct(chg)})` : '';
+    el.detailOI.textContent = `持倉量(OI)：${oiUsd ? fmtCompactUsd(oiUsd) : 'N/A'}${chgStr}`;
+    el.detailOI.className = `font-mono ${Number.isFinite(chg) ? (chg >= 0 ? 'text-emerald-300' : 'text-rose-300') : 'text-slate-400'}`;
+  }
+
+  function renderCharts(item) {
+    destroyCharts();
+
+    const precision = getPricePrecision(item.price);
+    const minMove = Number((1 / Math.pow(10, precision)).toFixed(precision));
+
+    const commonLayout = {
+      background: { type: 'solid', color: '#090d14' },
+      textColor: '#94a3b8',
+      fontFamily: '"JetBrains Mono", monospace',
+      fontSize: 11
+    };
+
+    const mainChart = LightweightCharts.createChart(el.mainChartContainer, {
+      width: el.mainChartContainer.clientWidth,
+      height: 340,
+      layout: commonLayout,
+      grid: {
+        vertLines: { color: '#161f30' },
+        horzLines: { color: '#161f30' }
+      },
+      crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+      rightPriceScale: { borderColor: '#222d42' },
+      timeScale: { borderColor: '#222d42', timeVisible: true, secondsVisible: false }
+    });
+
+    const candleSeries = mainChart.addCandlestickSeries({
+      upColor: '#10b981',
+      downColor: '#f43f5e',
+      borderUpColor: '#10b981',
+      borderDownColor: '#f43f5e',
+      wickUpColor: '#10b981',
+      wickDownColor: '#f43f5e',
+      priceFormat: { type: 'price', precision, minMove }
+    });
+
+    candleSeries.setData(item.klines.map(k => ({
+      time: k.timeSec,
+      open: k.open,
+      high: k.high,
+      low: k.low,
+      close: k.close
+    })));
+
+    const volSeries = mainChart.addHistogramSeries({
+      priceFormat: { type: 'volume' },
+      priceScaleId: ''
+    });
+    volSeries.priceScale().applyOptions({
+      scaleMargins: { top: 0.80, bottom: 0 }
+    });
+    volSeries.setData(item.klines.map(k => ({
+      time: k.timeSec,
+      value: k.volume,
+      color: k.close >= k.open ? 'rgba(16, 185, 129, 0.28)' : 'rgba(244, 63, 94, 0.28)'
+    })));
+
+    const ema20Series = mainChart.addLineSeries({
+      color: '#f59e0b',
+      lineWidth: 1.5,
+      priceLineVisible: false,
+      lastValueVisible: false
+    });
+    ema20Series.setData(item.klines
+      .map((k, i) => item.ema20[i] !== null ? { time: k.timeSec, value: item.ema20[i] } : null)
+      .filter(Boolean)
+    );
+
+    const ema50Series = mainChart.addLineSeries({
+      color: '#818cf8',
+      lineWidth: 1.5,
+      priceLineVisible: false,
+      lastValueVisible: false
+    });
+    ema50Series.setData(item.klines
+      .map((k, i) => item.ema50[i] !== null ? { time: k.timeSec, value: item.ema50[i] } : null)
+      .filter(Boolean)
+    );
+
+    candleSeries.createPriceLine({
+      price: item.plan.creek,
+      color: '#38bdf8',
+      lineWidth: 1.5,
+      lineStyle: LightweightCharts.LineStyle.Solid,
+      axisLabelVisible: true,
+      title: 'Creek 阻力'
+    });
+    candleSeries.createPriceLine({
+      price: item.plan.support,
+      color: '#38bdf8',
+      lineWidth: 1.5,
+      lineStyle: LightweightCharts.LineStyle.Solid,
+      axisLabelVisible: true,
+      title: '區間支撐'
+    });
+    candleSeries.createPriceLine({
+      price: item.plan.sl,
+      color: '#f43f5e',
+      lineWidth: 1.5,
+      lineStyle: LightweightCharts.LineStyle.Dashed,
+      axisLabelVisible: true,
+      title: '止損 SL'
+    });
+    candleSeries.createPriceLine({
+      price: item.plan.tp1,
+      color: '#34d399',
+      lineWidth: 1,
+      lineStyle: LightweightCharts.LineStyle.Dotted,
+      axisLabelVisible: true,
+      title: 'TP1'
+    });
+    candleSeries.createPriceLine({
+      price: item.plan.tp2,
+      color: '#10b981',
+      lineWidth: 1.5,
+      lineStyle: LightweightCharts.LineStyle.Dashed,
+      axisLabelVisible: true,
+      title: '目標 TP2'
+    });
+
+    const chartMarkers = [];
+    if (item.markers.sc !== null && item.klines[item.markers.sc]) {
+      chartMarkers.push({
+        time: item.klines[item.markers.sc].timeSec,
+        position: 'belowBar',
+        color: '#f59e0b',
+        shape: 'circle',
+        text: 'SC'
+      });
+    }
+    if (item.markers.spring !== null && item.klines[item.markers.spring]) {
+      chartMarkers.push({
+        time: item.klines[item.markers.spring].timeSec,
+        position: 'belowBar',
+        color: '#10b981',
+        shape: 'arrowUp',
+        text: 'Spring'
+      });
+    }
+    if (item.markers.test !== null && item.klines[item.markers.test]) {
+      chartMarkers.push({
+        time: item.klines[item.markers.test].timeSec,
+        position: 'belowBar',
+        color: '#2dd4bf',
+        shape: 'arrowUp',
+        text: 'Test/LPS'
+      });
+    }
+    if (item.markers.sos !== null && item.klines[item.markers.sos]) {
+      chartMarkers.push({
+        time: item.klines[item.markers.sos].timeSec,
+        position: 'aboveBar',
+        color: '#38bdf8',
+        shape: 'arrowDown',
+        text: 'SOS'
+      });
+    }
+    chartMarkers.sort((a, b) => a.time - b.time);
+    candleSeries.setMarkers(chartMarkers);
+    mainChart.timeScale().fitContent();
+
+    const cvdChart = LightweightCharts.createChart(el.cvdChartContainer, {
+      width: el.cvdChartContainer.clientWidth,
+      height: 120,
+      layout: commonLayout,
+      grid: {
+        vertLines: { color: '#161f30' },
+        horzLines: { color: '#161f30' }
+      },
+      rightPriceScale: { borderColor: '#222d42' },
+      timeScale: { borderColor: '#222d42', timeVisible: true, secondsVisible: false }
+    });
+
+    const cvdLast = item.klines[item.klines.length - 1].cvd;
+    const cvdStart = item.klines[0].cvd;
+    const cvdRising = cvdLast >= cvdStart;
+    const cvdSeries = cvdChart.addAreaSeries({
+      lineColor: cvdRising ? '#22d3ee' : '#fb7185',
+      topColor: cvdRising ? 'rgba(34, 211, 238, 0.28)' : 'rgba(251, 113, 133, 0.25)',
+      bottomColor: 'rgba(9, 13, 20, 0.02)',
+      lineWidth: 1.8,
+      priceFormat: { type: 'volume' }
+    });
+    cvdSeries.setData(item.klines.map(k => ({ time: k.timeSec, value: k.cvd })));
+    cvdChart.timeScale().fitContent();
+
+    let syncing = false;
+    mainChart.timeScale().subscribeVisibleLogicalRangeChange(range => {
+      if (syncing || !range) return;
+      syncing = true;
+      cvdChart.timeScale().setVisibleLogicalRange(range);
+      syncing = false;
+    });
+    cvdChart.timeScale().subscribeVisibleLogicalRangeChange(range => {
+      if (syncing || !range) return;
+      syncing = true;
+      mainChart.timeScale().setVisibleLogicalRange(range);
+      syncing = false;
+    });
+
+    el.detailCvdNote.textContent = `最新 CVD：${fmtCompactNum(cvdLast)}（近 15 根淨變化 ${fmtCompactNum(cvdLast - item.klines[Math.max(0, item.klines.length - 16)].cvd)}）`;
+
+    const ro = new ResizeObserver(() => {
+      if (el.mainChartContainer.clientWidth > 0) {
+        mainChart.applyOptions({ width: el.mainChartContainer.clientWidth });
+        cvdChart.applyOptions({ width: el.cvdChartContainer.clientWidth });
+      }
+    });
+    ro.observe(el.mainChartContainer);
+
+    state.charts = { main: mainChart, cvd: cvdChart, resizeObserver: ro };
+  }
+
+  async function openDetail(symbol) {
+    const item = state.resultMap.get(symbol);
+    if (!item) return;
+    state.selectedSymbol = symbol;
+
+    const pm = PHASE_META[item.phaseKey];
+    const sv = getScoreVisual(item.score);
+
+    el.detailSymbol.textContent = item.symbol;
+    el.detailMarketBadge.textContent = item.marketType === 'PERP' ? 'USDT 永續' : 'USDT 現貨';
+    el.detailPhaseBadge.textContent = pm.label;
+    el.detailPhaseBadge.className = `px-2 py-0.5 text-[11px] rounded font-medium ${pm.cls}`;
+
+    el.detailPrice.textContent = `$${fmtPrice(item.price)}`;
+    el.detailChange.textContent = fmtPct(item.change24h);
+    el.detailChange.className = `font-mono font-semibold ${item.change24h >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+    el.detailFunding.textContent = `資金費率：${item.fundingRate !== null ? fmtPct(item.fundingRate * 100, 4) : '現貨無費率'}`;
+    el.detailScoreBig.textContent = item.score;
+    el.detailScoreBig.className = `text-2xl font-bold font-mono leading-none ${sv.text}`;
+    el.detailTfLabel.textContent = state.timeframe.toUpperCase();
+
+    renderOiText(item);
+
+    el.detailEntryAdvice.textContent = item.plan.entryAdvice;
+    el.detailEntryAdvice.className = `text-xs mt-0.5 ${item.phaseKey === 'MARKDOWN' ? 'text-rose-400 font-semibold' : 'text-emerald-300'}`;
+    el.planSupport.textContent = `$${fmtPrice(item.plan.support)}`;
+    el.planCreek.textContent = `$${fmtPrice(item.plan.creek)}`;
+    el.planSL.textContent = `$${fmtPrice(item.plan.sl)}`;
+    el.planTP1.textContent = `$${fmtPrice(item.plan.tp1)}`;
+    el.planTP2.textContent = `$${fmtPrice(item.plan.tp2)}`;
+    el.planRR.textContent = item.plan.rr > 0 ? `${item.plan.rr.toFixed(2)} R` : '--';
+
+    el.detailRawScore.textContent = `原始加權：${item.rawScore} / 100`;
+    const dimsArr = Object.values(item.dims);
+    el.detailDimBars.innerHTML = dimsArr.map(d => {
+      const pct = Math.min(100, (d.score / d.max) * 100);
+      const barClr = pct >= 75 ? 'bg-emerald-500' : (pct >= 45 ? 'bg-sky-500' : 'bg-slate-500');
+      return `
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="text-slate-300">${d.label}</span>
+            <span class="font-mono font-semibold text-white">${d.score} <span class="text-slate-500">/ ${d.max}</span></span>
+          </div>
+          <div class="h-2 rounded-full bg-terminal-bg border border-terminal-border overflow-hidden">
+            <div class="h-full rounded-full ${barClr}" style="width: ${pct}%"></div>
+          </div>
+        </div>`;
+    }).join('');
+
+    el.detailPenaltyTotal.textContent = item.totalPenalty > 0 ? `防再派發扣分：-${item.totalPenalty}` : '未觸發否決扣分（0）';
+    el.detailPenaltyTotal.className = `font-mono text-xs ${item.totalPenalty > 0 ? 'text-rose-400 font-bold' : 'text-emerald-400'}`;
+
+    const penaltyHtml = item.penalties.map(p => `
+      <div class="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/40">
+        <div class="flex items-center justify-between font-semibold text-rose-300">
+          <span>${p.name}</span>
+          <span class="font-mono">${p.points} 分</span>
+        </div>
+        <div class="text-[11px] text-rose-200/80 mt-0.5">${p.detail}</div>
+      </div>`).join('');
+
+    const itemHtml = item.breakdown.map(b => {
+      const good = b.score >= b.max * 0.7;
+      return `
+        <div class="p-2.5 rounded-lg bg-terminal-bg border border-terminal-border">
+          <div class="flex items-center justify-between">
+            <span class="font-medium text-slate-200">${b.name}</span>
+            <span class="font-mono font-semibold ${good ? 'text-emerald-400' : 'text-slate-300'}">+${b.score} / ${b.max}</span>
+          </div>
+          <div class="text-[11px] text-slate-400 mt-0.5">${b.detail}</div>
+        </div>`;
+    }).join('');
+
+    el.detailBreakdownList.innerHTML = penaltyHtml + itemHtml;
+
+    el.detailOverlay.classList.remove('hidden');
+    requestAnimationFrame(() => renderCharts(item));
+
+    if (item.marketType === 'PERP' && !item.oi) {
+      const oi = await fetchOpenInterestDetail(item.symbol, state.timeframe);
+      item.oi = oi;
+      if (state.selectedSymbol === item.symbol) renderOiText(item);
+    }
+  }
+
+  function closeDetail() {
+    el.detailOverlay.classList.add('hidden');
+    state.selectedSymbol = null;
+    destroyCharts();
+  }
+
+  function copyTradePlan() {
+    const item = state.resultMap.get(state.selectedSymbol);
+    if (!item) return;
+    const pm = PHASE_META[item.phaseKey];
+    const lines = [
+      `【威科夫吸籌量化交易計畫】${item.symbol} (${state.timeframe.toUpperCase()})`,
+      `• 威科夫總分：${item.score} / 100（原始 ${item.rawScore}，扣分 -${item.totalPenalty}）`,
+      `• 階段判讀：${pm.label}`,
+      `• 當前報價：$${fmtPrice(item.price)}（24H ${fmtPct(item.change24h)}）`,
+      `• 相對 BTC 強度：${fmtPct(item.rsSpread)} ｜ 資金費率：${item.fundingRate !== null ? fmtPct(item.fundingRate * 100, 4) : '現貨'}`,
+      `• 關鍵結構：支撐 $${fmtPrice(item.plan.support)} ｜ Creek 阻力 $${fmtPrice(item.plan.creek)}`,
+      `• 進場建議：${item.plan.entryAdvice}`,
+      `• 失效止損 (SL)：$${fmtPrice(item.plan.sl)}（支撐/Spring 下方 1.0 ATR）`,
+      `• 目標價位：TP1 $${fmtPrice(item.plan.tp1)} ｜ TP2 $${fmtPrice(item.plan.tp2)}`,
+      `• 預估盈虧比 (R:R)：${item.plan.rr > 0 ? item.plan.rr.toFixed(2) + ' R' : 'N/A'}`,
+      `• 關鍵訊號：${item.signals.length ? item.signals.map(s => s.text).join('、') : '無特殊徽章'}`,
+      `※ 量化模型僅供結構輔助，請嚴守風控。`
+    ].join('\n');
+
+    navigator.clipboard.writeText(lines)
+      .then(() => showToast(`已複製 ${item.symbol} 威科夫交易計畫`))
+      .catch(() => showToast('瀏覽器不支援自動複製，請手動選取', true));
+  }
+
+  // =========================================================================
+  // 9. 事件綁定
+  // =========================================================================
+  document.querySelectorAll('.top-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const val = parseInt(btn.dataset.top, 10);
+      if (val === state.topN && state.scanning) return;
+      state.topN = val;
+      document.querySelectorAll('.top-btn').forEach(b => {
+        b.className = 'top-btn px-2.5 py-1.5 rounded-md font-medium text-slate-400 hover:text-white transition';
+      });
+      btn.className = 'top-btn px-2.5 py-1.5 rounded-md font-semibold bg-emerald-600 text-white transition';
+      startScan();
+    });
+  });
+
+  document.querySelectorAll('.tf-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const tf = btn.dataset.tf;
+      if (tf === state.timeframe && state.scanning) return;
+      state.timeframe = tf;
+      document.querySelectorAll('.tf-btn').forEach(b => {
+        b.className = 'tf-btn px-2.5 py-1.5 rounded-md font-medium text-slate-400 hover:text-white transition';
+      });
+      btn.className = 'tf-btn px-2.5 py-1.5 rounded-md font-semibold bg-sky-600 text-white transition';
+      startScan();
+    });
+  });
+
+  el.btnStartScan.addEventListener('click', startScan);
+  el.btnStopScan.addEventListener('click', () => stopScan(true));
+
+  el.statCardGold.addEventListener('click', () => {
+    resetFilters(false);
+    state.filters.minScore = 80;
+    el.filterMinScore.value = 80;
+    el.filterMinScoreVal.textContent = '80';
+    updateStatsAndTable();
+  });
+  el.statCardPhaseC.addEventListener('click', () => {
+    resetFilters(false);
+    state.filters.phase = 'PHASE_C';
+    el.filterPhase.value = 'PHASE_C';
+    updateStatsAndTable();
+  });
+  el.statCardPhaseD.addEventListener('click', () => {
+    resetFilters(false);
+    state.filters.phase = 'PHASE_D';
+    el.filterPhase.value = 'PHASE_D';
+    updateStatsAndTable();
+  });
+  el.statCardWarn.addEventListener('click', () => {
+    resetFilters(false);
+    state.filters.phase = 'MARKDOWN';
+    el.filterPhase.value = 'MARKDOWN';
+    updateStatsAndTable();
+  });
+
+  el.filterSearch.addEventListener('input', e => {
+    state.filters.search = e.target.value;
+    updateStatsAndTable();
+  });
+  el.filterMinScore.addEventListener('input', e => {
+    state.filters.minScore = parseInt(e.target.value, 10);
+    el.filterMinScoreVal.textContent = state.filters.minScore;
+    updateStatsAndTable();
+  });
+  el.btnQuick75.addEventListener('click', () => {
+    const next = state.filters.minScore === 75 ? 0 : 75;
+    state.filters.minScore = next;
+    el.filterMinScore.value = next;
+    el.filterMinScoreVal.textContent = next;
+    updateStatsAndTable();
+  });
+  el.filterPhase.addEventListener('change', e => {
+    state.filters.phase = e.target.value;
+    updateStatsAndTable();
+  });
+  el.filterNegFunding.addEventListener('change', e => {
+    state.filters.negFunding = e.target.checked;
+    updateStatsAndTable();
+  });
+  el.filterSpringOnly.addEventListener('change', e => {
+    state.filters.springOnly = e.target.checked;
+    updateStatsAndTable();
+  });
+
+  function resetFilters(render = true) {
+    state.filters = { search: '', minScore: 0, phase: 'ALL', negFunding: false, springOnly: false };
+    el.filterSearch.value = '';
+    el.filterMinScore.value = 0;
+    el.filterMinScoreVal.textContent = '0';
+    el.filterPhase.value = 'ALL';
+    el.filterNegFunding.checked = false;
+    el.filterSpringOnly.checked = false;
+    if (render) updateStatsAndTable();
+  }
+  el.btnResetFilters.addEventListener('click', () => resetFilters(true));
+  el.btnExportCsv.addEventListener('click', exportCsv);
+
+  document.querySelectorAll('th[data-sort]').forEach(th => {
+    th.addEventListener('click', () => {
+      const key = th.dataset.sort;
+      if (state.sortKey === key) {
+        state.sortDir = state.sortDir === 'desc' ? 'asc' : 'desc';
+      } else {
+        state.sortKey = key;
+        state.sortDir = key === 'symbol' ? 'asc' : 'desc';
+      }
+      document.querySelectorAll('th[data-sort]').forEach(h => {
+        h.textContent = h.textContent.replace(/ [↑↓]$/, '');
+      });
+      th.textContent += state.sortDir === 'desc' ? ' ↓' : ' ↑';
+      updateStatsAndTable();
+    });
+  });
+
+  el.tableBody.addEventListener('click', e => {
+    const tr = e.target.closest('tr[data-symbol]');
+    if (!tr) return;
+    openDetail(tr.dataset.symbol);
+  });
+
+  el.btnCloseDetail.addEventListener('click', closeDetail);
+  el.detailOverlay.addEventListener('click', e => {
+    if (e.target === el.detailOverlay) closeDetail();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !el.detailOverlay.classList.contains('hidden')) closeDetail();
+  });
+  el.btnCopyPlan.addEventListener('click', copyTradePlan);
+
+  // =========================================================================
+  // 10. 啟動頁面即自動開始第一輪掃描
+  // =========================================================================
+  window.addEventListener('DOMContentLoaded', () => {
+    startScan();
+  });
+})();
+</script>
+</body>
+</html>
